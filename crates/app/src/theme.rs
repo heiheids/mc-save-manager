@@ -87,20 +87,40 @@ pub fn apply(ctx: &egui::Context) {
 
 /// 装入支持中文的字体。
 ///
-/// 优先从 Windows 字体目录加载（微软雅黑 / 黑体），失败则退回内置字体。
+/// 按候选列表从系统字体目录加载一份 CJK 字体（覆盖 Windows / macOS / Linux
+/// 的常见中文字体路径），命中第一个就装进去。全部找不到时退回 egui 默认的
+/// 拉丁字体——那会让中文显示成方块，所以额外打印一行警告。
+///
+/// 与 `lang.rs` 同理，本程序不随包分发字体文件（不内置 CJK 字体），
+/// 只在运行时读取系统已有的字体。
 pub fn install_fonts(ctx: &egui::Context) {
     let mut fonts = egui::FontDefinitions::default();
 
-    // 候选字体（按优先级）
-    let candidates = [
-        ("C:/Windows/Fonts/msyh.ttc", 0u32),
-        ("C:/Windows/Fonts/msyhl.ttc", 0u32),
-        ("C:/Windows/Fonts/simhei.ttf", 0u32),
-        ("C:/Windows/Fonts/simsun.ttc", 0u32),
+    // 候选字体（按优先级）。`.ttc` 是字体集合，index 指定集合里第几个子字库。
+    let candidates: &[(&str, u32)] = &[
+        // Windows
+        ("C:/Windows/Fonts/msyh.ttc", 0),   // 微软雅黑
+        ("C:/Windows/Fonts/msyhl.ttc", 0),  // 微软雅黑 Light
+        ("C:/Windows/Fonts/simhei.ttf", 0), // 黑体
+        ("C:/Windows/Fonts/simsun.ttc", 0), // 宋体
+        // macOS
+        ("/System/Library/Fonts/PingFang.ttc", 0),       // 苹方（标准 Mac 常驻）
+        ("/System/Library/Fonts/STHeiti Medium.ttc", 0), // 华文黑体
+        ("/System/Library/Fonts/STHeiti Light.ttc", 0),  // 华文黑体细体
+        ("/System/Library/Fonts/Hiragino Sans GB.ttc", 0), // 冬青黑体简体
+        ("/System/Library/Fonts/Supplemental/Songti.ttc", 0), // 宋体（Catalina+ 可能被系统按需移除，放最后兜底）
+        // Linux
+        ("/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc", 0),
+        ("/usr/share/fonts/opentype/noto/NotoSansCJKsc-Regular.otf", 0), // 思源黑体简体
+        ("/usr/share/fonts/truetype/noto/NotoSansCJK-Regular.ttc", 0),
+        ("/usr/share/fonts/truetype/wqy/wqy-microhei.ttc", 0), // 文泉驿微米黑
+        ("/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc", 0),   // 文泉驿正黑
+        ("/usr/share/fonts/truetype/droid/DroidSansFallbackFull.ttf", 0),
+        ("/usr/share/fonts/truetype/arphic/ukai.ttc", 0), // 文鼎楷体（兜底）
     ];
 
     let mut loaded = false;
-    for (path, index) in candidates {
+    for &(path, index) in candidates {
         let Ok(bytes) = std::fs::read(path) else { continue };
         let mut data = egui::FontData::from_owned(bytes);
         data.tweak.y_offset_factor = 0.0;
