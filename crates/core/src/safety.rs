@@ -34,14 +34,20 @@ pub enum Error {
 
 impl From<std::io::Error> for Error {
     fn from(source: std::io::Error) -> Self {
-        Error::Io { path: PathBuf::new(), source }
+        Error::Io {
+            path: PathBuf::new(),
+            source,
+        }
     }
 }
 
 pub type Result<T> = std::result::Result<T, Error>;
 
 fn io_err(path: &Path, source: std::io::Error) -> Error {
-    Error::Io { path: path.to_path_buf(), source }
+    Error::Io {
+        path: path.to_path_buf(),
+        source,
+    }
 }
 
 /// 找不到原文件时可回滚的最小单元。
@@ -96,7 +102,10 @@ impl Session {
         self.backed_up.insert(path.to_path_buf());
 
         if !path.exists() {
-            self.touched.push(BackupEntry { original: path.to_path_buf(), saved: None });
+            self.touched.push(BackupEntry {
+                original: path.to_path_buf(),
+                saved: None,
+            });
             return Ok(());
         }
 
@@ -107,7 +116,10 @@ impl Session {
             fs::create_dir_all(parent).map_err(|e| io_err(parent, e))?;
         }
         fs::copy(path, &dest).map_err(|e| io_err(path, e))?;
-        self.touched.push(BackupEntry { original: path.to_path_buf(), saved: Some(dest) });
+        self.touched.push(BackupEntry {
+            original: path.to_path_buf(),
+            saved: Some(dest),
+        });
         Ok(())
     }
 
@@ -169,7 +181,13 @@ pub fn new_backup_dir(base: &Path, world_name: &str) -> PathBuf {
     // 世界名可能含非法文件名字符，做一次清洗
     let safe: String = world_name
         .chars()
-        .map(|c| if matches!(c, '/' | '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|') { '_' } else { c })
+        .map(|c| {
+            if matches!(c, '/' | '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|') {
+                '_'
+            } else {
+                c
+            }
+        })
         .collect();
     base.join(format!("{safe}-{ts}"))
 }
@@ -203,12 +221,7 @@ impl<'a> ChunkEditor<'a> {
         self.dim.dir(kind).join(anvil::region_file_name(rx, rz))
     }
 
-    fn region_mut(
-        &mut self,
-        kind: RegionKind,
-        rx: i32,
-        rz: i32,
-    ) -> Result<&mut RegionFile> {
+    fn region_mut(&mut self, kind: RegionKind, rx: i32, rz: i32) -> Result<&mut RegionFile> {
         let key = (rx, rz);
         if !self.regions.contains_key(&key) {
             let path = self.region_path(kind, rx, rz);
@@ -230,7 +243,13 @@ impl<'a> ChunkEditor<'a> {
     ///
     /// 注意：`entities` / `poi` 是独立文件，这里会立即落盘并记入备份清单；
     /// 地形 region 则留在内存里，等 `commit()` 统一写出。
-    pub fn delete_chunk(&mut self, cx: i32, cz: i32, also_entities: bool, also_poi: bool) -> Result<bool> {
+    pub fn delete_chunk(
+        &mut self,
+        cx: i32,
+        cz: i32,
+        also_entities: bool,
+        also_poi: bool,
+    ) -> Result<bool> {
         let (rx, rz) = (anvil::region_coord(cx), anvil::region_coord(cz));
         let removed = {
             let rf = self.region_mut(RegionKind::Terrain, rx, rz)?;
@@ -251,12 +270,7 @@ impl<'a> ChunkEditor<'a> {
     }
 
     /// 从 entities / poi 目录里移除对应区块（文件不存在则跳过）。
-    fn remove_from_sidecar(
-        &mut self,
-        kind: RegionKind,
-        cx: i32,
-        cz: i32,
-    ) -> Result<Option<bool>> {
+    fn remove_from_sidecar(&mut self, kind: RegionKind, cx: i32, cz: i32) -> Result<Option<bool>> {
         if !self.dim.exists(kind) {
             return Ok(None);
         }
@@ -280,13 +294,16 @@ impl<'a> ChunkEditor<'a> {
     /// 读取一个区块。
     pub fn get_chunk(&mut self, cx: i32, cz: i32) -> Result<Option<crate::Tag>> {
         let (rx, rz) = (anvil::region_coord(cx), anvil::region_coord(cz));
-        Ok(self.region_mut(RegionKind::Terrain, rx, rz)?.chunk(cx, cz)?)
+        Ok(self
+            .region_mut(RegionKind::Terrain, rx, rz)?
+            .chunk(cx, cz)?)
     }
 
     /// 写入一个区块。
     pub fn put_chunk(&mut self, cx: i32, cz: i32, tag: &crate::Tag) -> Result<()> {
         let (rx, rz) = (anvil::region_coord(cx), anvil::region_coord(cz));
-        self.region_mut(RegionKind::Terrain, rx, rz)?.put_chunk(cx, cz, tag)?;
+        self.region_mut(RegionKind::Terrain, rx, rz)?
+            .put_chunk(cx, cz, tag)?;
         self.dirty.insert((rx, rz));
         Ok(())
     }
@@ -486,7 +503,8 @@ mod tests {
 
         // 准备两个 region 的地形与实体
         for (rx, rz) in [(0, 0), (1, 0)] {
-            let mut rf = RegionFile::open(region_dir.join(anvil::region_file_name(rx, rz))).unwrap();
+            let mut rf =
+                RegionFile::open(region_dir.join(anvil::region_file_name(rx, rz))).unwrap();
             let mut c = Compound::new();
             c.insert("xPos".into(), Tag::Int(rx * 32));
             rf.put_chunk(rx * 32, 0, &Tag::Compound(c)).unwrap();

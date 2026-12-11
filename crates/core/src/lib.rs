@@ -17,9 +17,7 @@ pub use anvil::RegionFile;
 pub use chunk::Column;
 pub use colors::Rgb;
 pub use nbt::{Compound, Tag, TagType};
-pub use world::{
-    ChunkMeta, ChunkSurface, Dimension, EntityMeta, LevelDat, RegionKind, World,
-};
+pub use world::{ChunkMeta, ChunkSurface, Dimension, EntityMeta, LevelDat, RegionKind, World};
 
 /// 本工具支持的 Minecraft 数据版本（1.21.1）。
 pub const SUPPORTED_DATA_VERSION: i32 = 3955;

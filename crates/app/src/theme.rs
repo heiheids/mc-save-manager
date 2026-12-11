@@ -2,6 +2,7 @@
 //!
 //! 配色取自设计稿：米黄纸感背景 + 橄榄绿强调色 + 细边框卡片。
 
+use crate::tr;
 use eframe::egui::{self, Color32, CornerRadius, Stroke, Visuals};
 
 /// 页面背景（米黄纸感）。
@@ -101,21 +102,29 @@ pub fn install_fonts(ctx: &egui::Context) {
 
     let mut loaded = false;
     for (path, index) in candidates {
-        let Ok(bytes) = std::fs::read(path) else { continue };
+        let Ok(bytes) = std::fs::read(path) else {
+            continue;
+        };
         let mut data = egui::FontData::from_owned(bytes);
         data.tweak.y_offset_factor = 0.0;
         data.index = index;
-        fonts.font_data.insert("cjk".to_owned(), std::sync::Arc::new(data));
+        fonts
+            .font_data
+            .insert("cjk".to_owned(), std::sync::Arc::new(data));
 
         for family in [egui::FontFamily::Proportional, egui::FontFamily::Monospace] {
-            fonts.families.entry(family).or_default().insert(0, "cjk".to_owned());
+            fonts
+                .families
+                .entry(family)
+                .or_default()
+                .insert(0, "cjk".to_owned());
         }
         loaded = true;
         break;
     }
 
     if !loaded {
-        eprintln!("警告：未找到中文字体，界面可能显示为方块");
+        eprintln!("{}", tr!("警告：未找到中文字体，界面可能显示为方块"));
     }
     ctx.set_fonts(fonts);
 }

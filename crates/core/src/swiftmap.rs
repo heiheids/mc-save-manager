@@ -446,12 +446,7 @@ impl SwiftMapData {
     }
 
     /// 读某个维度某个区块的像素颜色。
-    pub fn pixel_at(
-        &self,
-        dim_id: &str,
-        block_x: i32,
-        block_z: i32,
-    ) -> Option<[u8; 3]> {
+    pub fn pixel_at(&self, dim_id: &str, block_x: i32, block_z: i32) -> Option<[u8; 3]> {
         let dim = self.dimensions.iter().find(|d| d.dim_id == dim_id)?;
 
         // 方块 → 瓦片（1 格 = 1 方块，LOD0）
@@ -491,7 +486,11 @@ fn read_format_json(dir: &Path) -> (Option<i64>, Option<String>) {
         .split("\"formatVersion\"")
         .nth(1)
         .and_then(|s| s.split(':').nth(1))
-        .and_then(|s| s.trim().split(|c: char| !c.is_ascii_digit() && c != '-').next())
+        .and_then(|s| {
+            s.trim()
+                .split(|c: char| !c.is_ascii_digit() && c != '-')
+                .next()
+        })
         .and_then(|s| s.parse().ok());
     let producer = text
         .split("\"producer\"")

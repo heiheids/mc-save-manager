@@ -1,5 +1,7 @@
 //! 后台任务：把耗时的扫描/写入放到工作线程，避免界面卡死。
 
+use crate::i18n;
+use crate::tr;
 use std::path::PathBuf;
 use std::sync::mpsc::{channel, Receiver, Sender};
 
@@ -18,21 +20,13 @@ pub struct Progress {
 /// 后台任务的返回值。
 pub enum JobResult {
     /// HTML 全图导出完成
-    HtmlExported {
-        message: String,
-    },
+    HtmlExported { message: String },
     /// HTML 全图导出失败
-    HtmlExportFailed {
-        error: String,
-    },
+    HtmlExportFailed { error: String },
     /// 缩略图缓存保存完成
-    CacheSaved {
-        message: String,
-    },
+    CacheSaved { message: String },
     /// 缩略图缓存保存失败
-    CacheSaveFailed {
-        error: String,
-    },
+    CacheSaveFailed { error: String },
     /// 缓存已读回：可直接复用这些缩略图
     CacheLoaded {
         /// 发起这次任务的标签页，用来把结果送回**原来的存档**。
@@ -45,7 +39,7 @@ pub enum JobResult {
         /// 是否真的命中了一份可用缓存。
         ///
         /// 没命中时也必须回一条结果（hit = false），否则任务永远停在
-        /// "未完成"状态，「处理中」浮窗会一直挂在屏幕上。
+        /// i18n::t("未完成")状态，「处理中」浮窗会一直挂在屏幕上。
         hit: bool,
     },
     /// 扫描完成：区块元数据 + 实体 + 方块实体
@@ -68,15 +62,18 @@ pub enum JobResult {
         tab_id: usize,
         dimension: String,
         surfaces: Vec<mcworld_core::ChunkSurface>,
-        /// 本批里"查不到数据"的区块坐标。
+        /// 本批里i18n::t("查不到数据")的区块坐标。
         ///
         /// 必须上报，否则它们会永远留在 pending 里，
-        /// 导致"加载中"提示一直不消失。
+        /// 导致i18n::t("加载中")提示一直不消失。
         missing: Vec<(i32, i32)>,
         complete: bool,
     },
     /// 删除实体完成
-    EntitiesDeleted { stats: DeleteStats, dimension: String },
+    EntitiesDeleted {
+        stats: DeleteStats,
+        dimension: String,
+    },
     /// 删除区块完成
     ChunksDeleted {
         count: usize,
@@ -92,9 +89,16 @@ pub enum JobResult {
     /// 粘贴完成
     Pasted { message: String },
     /// 导出 .smclip 完成
-    SmclipExported { path: std::path::PathBuf, bytes: u64, chunks: usize },
+    SmclipExported {
+        path: std::path::PathBuf,
+        bytes: u64,
+        chunks: usize,
+    },
     /// 导入 .smclip 完成
-    SmclipImported { clipboard: ChunkClipboard, message: String },
+    SmclipImported {
+        clipboard: ChunkClipboard,
+        message: String,
+    },
     /// 出错
     Failed {
         /// 发起任务的是哪个标签页（导出/复制这类与单个存档视图无关的为 None）。
@@ -125,7 +129,12 @@ pub struct Jobs {
 impl Default for Jobs {
     fn default() -> Self {
         let (tx_progress, rx_progress) = channel();
-        Jobs { jobs: Vec::new(), tx_progress, rx_progress, next_id: 0 }
+        Jobs {
+            jobs: Vec::new(),
+            tx_progress,
+            rx_progress,
+            next_id: 0,
+        }
     }
 }
 
@@ -155,13 +164,13 @@ impl Jobs {
 
         let mut out = Vec::new();
         for job in self.jobs.iter_mut() {
-            // ★ 判断任务结束的条件是**发送端断开**，不是"收到过消息"。
+            // ★ 判断任务结束的条件是**发送端断开**，不是i18n::t("收到过消息")。
             //
             //   采样任务（spawn_sample）一条任务会分批发很多条 `Sampled`
             //   消息（每 128 个有数据的区块一条、每 256 个空区块一条）。
             //   如果收到第一条就把任务标记完成并移出列表，后面那些批次
             //   就再也送不到了 —— 它们对应的区块会永远留在 `pending` 里，
-            //   界面一直显示"加载中… 剩余 N 个区块"却再也不动。
+            //   界面一直显示i18n::t("加载中… 剩余 N 个区块")却再也不动。
             //
             //   反过来，如果像更早的版本那样只在 `Failed` 时置 finished，
             //   成功完成的任务又永远清不掉，`is_busy()` 恒真、「处理中」
@@ -190,7 +199,7 @@ impl Jobs {
         let id = self.next_id;
         self.next_id += 1;
         let ptx = self.tx_progress.clone();
-        let label = format!("扫描 {}", dim.display);
+        let label = tr!("扫描 {}", i18n::tr_str(&dim.display));
 
         std::thread::spawn(move || {
             let result = (|| -> Result<(), String> {
@@ -212,7 +221,10 @@ impl Jobs {
                                 Progress {
                                     done,
                                     total,
-                                    message: format!("扫描区块 {done}/{total}"),
+                                    message: i18n::tf(
+                                        "扫描区块 {done}/{total}",
+                                        &[("done", done.to_string()), ("total", total.to_string())],
+                                    ),
                                 },
                             ));
                         }
@@ -224,7 +236,7 @@ impl Jobs {
                     Progress {
                         done: 0,
                         total: 1,
-                        message: "扫描实体…".into(),
+                        message: i18n::t("扫描实体…").into(),
                     },
                 ));
 
@@ -239,7 +251,7 @@ impl Jobs {
                     Progress {
                         done: 0,
                         total: 1,
-                        message: "扫描方块实体…".into(),
+                        message: i18n::t("扫描方块实体…").into(),
                     },
                 ));
 
@@ -252,7 +264,7 @@ impl Jobs {
                 types.sort_by(|a, b| b.1.cmp(&a.1));
 
                 let _ = tx.send(JobResult::Scanned {
-                        tab_id,
+                    tab_id,
                     dimension: dim.id.clone(),
                     chunks,
                     entities,
@@ -264,7 +276,12 @@ impl Jobs {
 
             match result {
                 Ok(()) => {}
-                Err(e) => { let _ = tx.send(JobResult::Failed { tab_id: Some(tab_id), error: e }); }
+                Err(e) => {
+                    let _ = tx.send(JobResult::Failed {
+                        tab_id: Some(tab_id),
+                        error: e,
+                    });
+                }
             }
         });
 
@@ -296,7 +313,7 @@ impl Jobs {
         let (tx, rx) = channel();
         let id = self.next_id;
         self.next_id += 1;
-        let label = format!("刷新 {} 个区块", (x1 - x0 + 1) * (z1 - z0 + 1));
+        let label = tr!("刷新 {} 个区块", (x1 - x0 + 1) * (z1 - z0 + 1));
 
         std::thread::spawn(move || {
             let result = (|| -> Result<(), String> {
@@ -311,8 +328,10 @@ impl Jobs {
                 let base = dim.dir(RegionKind::Terrain);
                 let mut fresh: Vec<ChunkMeta> = Vec::new();
                 // 缓存已打开的 region，避免同一文件反复开
-                let mut open: std::collections::HashMap<(i32, i32), mcworld_core::anvil::RegionFile> =
-                    Default::default();
+                let mut open: std::collections::HashMap<
+                    (i32, i32),
+                    mcworld_core::anvil::RegionFile,
+                > = Default::default();
 
                 for cz in z0..=z1 {
                     for cx in x0..=x1 {
@@ -332,7 +351,9 @@ impl Jobs {
                                 Err(_) => continue,
                             }
                         }
-                        let Some(rf) = open.get_mut(&(rx, rz)) else { continue };
+                        let Some(rf) = open.get_mut(&(rx, rz)) else {
+                            continue;
+                        };
                         if let Ok(Some(tag)) = rf.chunk(cx, cz) {
                             fresh.push(ChunkMeta::from_tag(cx, cz, &tag));
                         }
@@ -340,7 +361,7 @@ impl Jobs {
                 }
 
                 let _ = tx.send(JobResult::ScannedRange {
-                        tab_id,
+                    tab_id,
                     dimension: dim.id.clone(),
                     chunks: fresh,
                 });
@@ -348,7 +369,10 @@ impl Jobs {
             })();
 
             if let Err(e) = result {
-                let _ = tx.send(JobResult::Failed { tab_id: Some(tab_id), error: e });
+                let _ = tx.send(JobResult::Failed {
+                    tab_id: Some(tab_id),
+                    error: e,
+                });
             }
         });
 
@@ -373,7 +397,7 @@ impl Jobs {
         let id = self.next_id;
         self.next_id += 1;
         let ptx = self.tx_progress.clone();
-        let label = format!("采样地图 {}", dim.display);
+        let label = tr!("采样地图 {}", i18n::tr_str(&dim.display));
 
         std::thread::spawn(move || {
             let result = (|| -> Result<(), String> {
@@ -409,7 +433,7 @@ impl Jobs {
                             Progress {
                                 done: i + 1,
                                 total,
-                                message: format!("采样 {}/{}", i + 1, total),
+                                message: tr!("采样 {}/{}", i + 1, total),
                             },
                         ));
                         if complete {
@@ -421,7 +445,10 @@ impl Jobs {
             })();
 
             if let Err(e) = result {
-                let _ = tx.send(JobResult::Failed { tab_id: Some(tab_id), error: e });
+                let _ = tx.send(JobResult::Failed {
+                    tab_id: Some(tab_id),
+                    error: e,
+                });
             }
         });
 
@@ -449,7 +476,7 @@ impl Jobs {
         let id = self.next_id;
         self.next_id += 1;
         let ptx = self.tx_progress.clone();
-        let label = "导出全图 HTML".to_string();
+        let label = i18n::t("导出全图 HTML").to_string();
 
         std::thread::spawn(move || {
             let mut cb = |dim: &str, done: usize, total: usize| {
@@ -497,7 +524,10 @@ impl Jobs {
         let (tx, rx) = channel();
         let id = self.next_id;
         self.next_id += 1;
-        let label = format!("保存缓存 {dim_display}");
+        let label = i18n::tf(
+            "保存缓存 {dim_display}",
+            &[("dim_display", dim_display.to_string())],
+        );
 
         std::thread::spawn(move || {
             let dir = crate::cache::save_cache_dir(&save_root).join(sanitize(&dim_id));
@@ -520,7 +550,7 @@ impl Jobs {
             match crate::cache::save(&dir, &meta, &data, &biomes) {
                 Ok(()) => {
                     let _ = tx.send(JobResult::CacheSaved {
-                        message: format!(
+                        message: tr!(
                             "缓存已保存：{} 个区块 → {}",
                             meta.chunks.len(),
                             dir.display()
@@ -544,8 +574,8 @@ impl Jobs {
 
     /// 尝试读取某个维度的缩略图缓存（后台）。
     ///
-    /// 会把缓存里的 region 指纹与磁盘当前状态对比，把"没变化的区块"
-    /// 和"需要重算的区块"分开返回。
+    /// 会把缓存里的 region 指纹与磁盘当前状态对比，把i18n::t("没变化的区块")
+    /// 和i18n::t("需要重算的区块")分开返回。
     pub fn spawn_load_cache(
         &mut self,
         tab_id: usize,
@@ -558,14 +588,14 @@ impl Jobs {
         let (tx, rx) = channel();
         let id = self.next_id;
         self.next_id += 1;
-        let label = format!("读取缓存 {dim_id}");
+        let label = i18n::tf("读取缓存 {dim_id}", &[("dim_id", dim_id.to_string())]);
 
         std::thread::spawn(move || {
             // 没有缓存时**也必须回一条结果**。
             //
             // 之前这里直接 `return`，tx 被丢弃，接收端永远收不到东西，
-            // 任务就一直是"未完成"：is_busy() 恒为真、界面恒定重绘，
-            // 而「处理中」浮窗会永久显示"读取缓存 xxx / 准备中…"。
+            // 任务就一直是i18n::t("未完成")：is_busy() 恒为真、界面恒定重绘，
+            // 而「处理中」浮窗会永久显示i18n::t("读取缓存 xxx / 准备中…")。
             // 用户把程序复制到新目录（那里没有 地图缓存/）后一打开存档
             // 就能看到这个卡住的框。
             let dir = crate::cache::save_cache_dir(&save_root).join(sanitize(&dim_id));
@@ -668,7 +698,11 @@ impl Jobs {
 
                 let _ = ptx.send((
                     id,
-                    Progress { done: 0, total: 1, message: "删除中…".into() },
+                    Progress {
+                        done: 0,
+                        total: 1,
+                        message: i18n::t("删除中…").into(),
+                    },
                 ));
 
                 let stats = edit::delete_entities(&dim, &filter).map_err(|e| e.to_string())?;
@@ -680,7 +714,10 @@ impl Jobs {
             })();
 
             if let Err(e) = result {
-                let _ = tx.send(JobResult::Failed { tab_id: None, error: e });
+                let _ = tx.send(JobResult::Failed {
+                    tab_id: None,
+                    error: e,
+                });
             }
         });
 
@@ -706,7 +743,7 @@ impl Jobs {
         let id = self.next_id;
         self.next_id += 1;
         let ptx = self.tx_progress.clone();
-        let label = format!("删除 {} 个区块", chunks.len());
+        let label = tr!("删除 {} 个区块", chunks.len());
 
         std::thread::spawn(move || {
             let result = (|| -> Result<(), String> {
@@ -759,7 +796,7 @@ impl Jobs {
                             Progress {
                                 done: i + 1,
                                 total,
-                                message: format!("删除 {}/{}", i + 1, total),
+                                message: tr!("删除 {}/{}", i + 1, total),
                             },
                         ));
                     }
@@ -781,10 +818,13 @@ impl Jobs {
 
                 let _ = tx.send(JobResult::ChunksDeleted {
                     count: removed,
-                    message: format!(
-                        "已删除 {removed} 个区块（共请求 {}），备份在 {}",
-                        chunks.len(),
-                        backup_dir.display()
+                    message: i18n::tf(
+                        "已删除 {removed} 个区块（共请求 {requested}），备份在 {backup}",
+                        &[
+                            ("removed", removed.to_string()),
+                            ("requested", chunks.len().to_string()),
+                            ("backup", backup_dir.display().to_string()),
+                        ],
                     ),
                     backup_dir: backup_dir.clone(),
                     bounds: (bmin_x, bmin_z, bmax_x, bmax_z),
@@ -795,7 +835,10 @@ impl Jobs {
             match result {
                 Ok(()) => {}
                 Err(e) => {
-                    let _ = tx.send(JobResult::Failed { tab_id: None, error: e });
+                    let _ = tx.send(JobResult::Failed {
+                        tab_id: None,
+                        error: e,
+                    });
                 }
             }
         });
@@ -823,7 +866,7 @@ impl Jobs {
         let (tx, rx) = channel();
         let id = self.next_id;
         self.next_id += 1;
-        let label = "复制区块".to_string();
+        let label = i18n::t("复制区块").to_string();
 
         std::thread::spawn(move || {
             let result = (|| -> Result<(), String> {
@@ -843,7 +886,12 @@ impl Jobs {
 
             match result {
                 Ok(()) => {}
-                Err(e) => { let _ = tx.send(JobResult::Failed { tab_id: None, error: e }); }
+                Err(e) => {
+                    let _ = tx.send(JobResult::Failed {
+                        tab_id: None,
+                        error: e,
+                    });
+                }
             }
         });
 
@@ -875,7 +923,7 @@ impl Jobs {
         let id = self.next_id;
         self.next_id += 1;
         let ptx = self.tx_progress.clone();
-        let label = "导出 .smclip".to_string();
+        let label = i18n::t("导出 .smclip").to_string();
 
         std::thread::spawn(move || {
             let result = (|| -> Result<(), String> {
@@ -906,8 +954,9 @@ impl Jobs {
                                 cz.div_euclid(32),
                             ),
                         );
-                        let mut rf = mcworld_core::anvil::RegionFile::open(&rp)
-                            .map_err(|e| format!("打开 region 失败: {e}"))?;
+                        let mut rf = mcworld_core::anvil::RegionFile::open(&rp).map_err(|e| {
+                            i18n::tf("打开 region 失败: {e}", &[("e", e.to_string())])
+                        })?;
                         let tag = match rf.chunk(cx, cz) {
                             Ok(Some(t)) => t,
                             _ => {
@@ -923,7 +972,16 @@ impl Jobs {
                             &mut biome_index,
                             Some((-64, 319)),
                         )
-                        .map_err(|e| format!("转换区块 ({cx},{cz}) 失败: {e}"))?;
+                        .map_err(|e| {
+                            i18n::tf(
+                                "转换区块 ({cx},{cz}) 失败: {e}",
+                                &[
+                                    ("cx", cx.to_string()),
+                                    ("cz", cz.to_string()),
+                                    ("e", e.to_string()),
+                                ],
+                            )
+                        })?;
                         chunks.push(cc);
                         done += 1;
                         if done % 8 == 0 || done == total {
@@ -932,7 +990,10 @@ impl Jobs {
                                 Progress {
                                     done,
                                     total,
-                                    message: format!("导出 {done}/{total}"),
+                                    message: i18n::tf(
+                                        "导出 {done}/{total}",
+                                        &[("done", done.to_string()), ("total", total.to_string())],
+                                    ),
                                 },
                             ));
                         }
@@ -940,13 +1001,13 @@ impl Jobs {
                 }
 
                 if chunks.is_empty() {
-                    return Err("选区内没有可导出的区块".into());
+                    return Err(i18n::t("选区内没有可导出的区块").into());
                 }
 
                 let header = mcworld_core::smclip::ClipHeader {
                     format_version: mcworld_core::smclip::FORMAT_VERSION,
                     data_version: world.level.data_version(),
-                    mod_version: "存档管理器".into(),
+                    mod_version: i18n::t("存档管理器").into(),
                     created_millis: std::time::SystemTime::now()
                         .duration_since(std::time::UNIX_EPOCH)
                         .map(|d| d.as_millis() as i64)
@@ -972,7 +1033,8 @@ impl Jobs {
                     chunks,
                     raw_lengths: vec![],
                 };
-                file.save(&out_path).map_err(|e| format!("写出失败: {e}"))?;
+                file.save(&out_path)
+                    .map_err(|e| i18n::tf("写出失败: {e}", &[("e", e.to_string())]))?;
                 let bytes = std::fs::metadata(&out_path).map(|m| m.len()).unwrap_or(0);
 
                 let _ = tx.send(JobResult::SmclipExported {
@@ -984,7 +1046,10 @@ impl Jobs {
             })();
 
             if let Err(e) = result {
-                let _ = tx.send(JobResult::Failed { tab_id: None, error: e });
+                let _ = tx.send(JobResult::Failed {
+                    tab_id: None,
+                    error: e,
+                });
             }
         });
 
@@ -1005,22 +1070,25 @@ impl Jobs {
         let (tx, rx) = channel();
         let id = self.next_id;
         self.next_id += 1;
-        let label = "导入 .smclip".to_string();
+        let label = i18n::t("导入 .smclip").to_string();
 
         std::thread::spawn(move || {
             let result = (|| -> Result<(), String> {
                 let file = mcworld_core::smclip::ClipFile::open(&path)
-                    .map_err(|e| format!("读取失败: {e}"))?;
+                    .map_err(|e| i18n::tf("读取失败: {e}", &[("e", e.to_string())]))?;
 
                 let h = &file.header;
                 let n = file.chunks.len();
                 if n == 0 {
-                    return Err("文件里没有区块".into());
+                    return Err(i18n::t("文件里没有区块").into());
                 }
                 if n != h.chunk_count() {
-                    return Err(format!(
-                        "区块数与头部不符: 头部 {} 个，实际 {n} 个",
-                        h.chunk_count()
+                    return Err(i18n::tf(
+                        "区块数与头部不符: 头部 {header} 个，实际 {n} 个",
+                        &[
+                            ("header", h.chunk_count().to_string()),
+                            ("n", n.to_string()),
+                        ],
                     ));
                 }
                 let sx = h.size_x.max(1);
@@ -1030,8 +1098,18 @@ impl Jobs {
                     let dx = (i as i32) % sx;
                     let dz = (i as i32) / sx;
                     // 把 .smclip 的 section 数据还原成该区块的完整 NBT
-                    let tag = mcworld_core::smclip::chunk_to_nbt(cc, h, h.origin_chunk_x + dx, h.origin_chunk_z + dz)
-                        .map_err(|e| format!("还原区块 {i} 失败: {e}"))?;
+                    let tag = mcworld_core::smclip::chunk_to_nbt(
+                        cc,
+                        h,
+                        h.origin_chunk_x + dx,
+                        h.origin_chunk_z + dz,
+                    )
+                    .map_err(|e| {
+                        i18n::tf(
+                            "还原区块 {i} 失败: {e}",
+                            &[("i", i.to_string()), ("e", e.to_string())],
+                        )
+                    })?;
                     chunks.push(mcworld_core::edit::CopiedChunk { dx, dz, tag });
                 }
 
@@ -1044,16 +1122,27 @@ impl Jobs {
                     block_entities,
                     entities,
                 };
-                let msg = format!(
+                let msg = tr!(
                     "已导入 {} 个区块（{}×{}，Y {}..{}，格式 v{}）",
-                    n, h.size_x, h.size_z, h.min_y, h.max_y, h.format_version
+                    n,
+                    h.size_x,
+                    h.size_z,
+                    h.min_y,
+                    h.max_y,
+                    h.format_version
                 );
-                let _ = tx.send(JobResult::SmclipImported { clipboard, message: msg });
+                let _ = tx.send(JobResult::SmclipImported {
+                    clipboard,
+                    message: msg,
+                });
                 Ok(())
             })();
 
             if let Err(e) = result {
-                let _ = tx.send(JobResult::Failed { tab_id: None, error: e });
+                let _ = tx.send(JobResult::Failed {
+                    tab_id: None,
+                    error: e,
+                });
             }
         });
 
@@ -1073,14 +1162,18 @@ impl Job {
     }
 }
 
-
 /// 把维度 id 变成安全的目录名：minecraft:overworld → minecraft_overworld
 fn sanitize(id: &str) -> String {
     id.chars()
-        .map(|c| if c.is_ascii_alphanumeric() || c == '-' || c == '_' { c } else { '_' })
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || c == '-' || c == '_' {
+                c
+            } else {
+                '_'
+            }
+        })
         .collect()
 }
-
 
 #[cfg(test)]
 mod lifecycle_tests {
@@ -1158,8 +1251,7 @@ mod lifecycle_tests {
 
         // 第一批发完，发送端仍然活着
         for i in 0..3 {
-            tx.send(JobResult::Info(format!("d{i}")))
-            .unwrap();
+            tx.send(JobResult::Info(format!("d{i}"))).unwrap();
         }
         let got = jobs.poll();
         assert_eq!(got.len(), 3, "应当收到 3 条");
@@ -1167,8 +1259,7 @@ mod lifecycle_tests {
 
         // 再来一批
         for i in 0..2 {
-            tx.send(JobResult::Info(format!("e{i}")))
-            .unwrap();
+            tx.send(JobResult::Info(format!("e{i}"))).unwrap();
         }
         let got2 = jobs.poll();
         assert_eq!(got2.len(), 2, "后到的消息也要收到");

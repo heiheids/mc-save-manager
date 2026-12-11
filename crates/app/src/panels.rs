@@ -1,8 +1,10 @@
 //! 界面各区块的绘制。
 
+use crate::i18n;
+use crate::tr;
 use eframe::egui::{self, Align, Color32, Layout, RichText, Vec2};
-use std::path::PathBuf;
 use mcworld_core::world::{LevelDat, RegionKind};
+use std::path::PathBuf;
 
 use crate::map_view;
 use crate::theme;
@@ -27,8 +29,15 @@ pub fn top_bar(app: &mut App, ctx: &egui::Context) {
                         .size(13.0)
                         .color(if active { theme::TEXT } else { theme::TEXT_DIM });
                     let btn = egui::Button::new(text)
-                        .fill(if active { theme::ACCENT_SOFT } else { theme::PANEL })
-                        .stroke(egui::Stroke::new(1.0, if active { theme::ACCENT } else { theme::BORDER }))
+                        .fill(if active {
+                            theme::ACCENT_SOFT
+                        } else {
+                            theme::PANEL
+                        })
+                        .stroke(egui::Stroke::new(
+                            1.0,
+                            if active { theme::ACCENT } else { theme::BORDER },
+                        ))
                         .min_size(Vec2::new(120.0, 30.0));
                     if ui.add(btn).clicked() {
                         app.active = i;
@@ -42,11 +51,14 @@ pub fn top_bar(app: &mut App, ctx: &egui::Context) {
                 }
 
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    if ui.add(theme::accent_button("+ 打开新存档")).clicked() {
+                    if ui
+                        .add(theme::accent_button(i18n::t("+ 打开新存档")))
+                        .clicked()
+                    {
                         open_world_dialog(app);
                     }
                     if !app.tabs.is_empty() {
-                        if ui.add(theme::tool_button("关闭当前")).clicked() {
+                        if ui.add(theme::tool_button(i18n::t("关闭当前"))).clicked() {
                             close = Some(app.active);
                         }
                     }
@@ -57,7 +69,7 @@ pub fn top_bar(app: &mut App, ctx: &egui::Context) {
                     if app.active >= app.tabs.len() && !app.tabs.is_empty() {
                         app.active = app.tabs.len() - 1;
                     }
-                    app.set_status("已关闭存档", StatusKind::Info);
+                    app.set_status(i18n::t("已关闭存档"), StatusKind::Info);
                 }
             });
         });
@@ -72,7 +84,7 @@ fn open_world_dialog(app: &mut App) {
         .unwrap_or_else(|| std::env::current_dir().unwrap_or_default());
 
     if let Some(dir) = rfd::FileDialog::new()
-        .set_title("选择存档目录（包含 level.dat 的文件夹）")
+        .set_title(i18n::t("选择存档目录（包含 level.dat 的文件夹）"))
         .set_directory(start)
         .pick_folder()
     {
@@ -105,9 +117,9 @@ pub fn toolbar(app: &mut App, ctx: &egui::Context) {
                     // 而是一个状态灯：有未落盘改动时显示黄点，平时显示已保存。
                     let dirty = app.tab().map(|t| t.dirty_level).unwrap_or(false);
                     let (label, color) = if dirty {
-                        ("● 正在自动保存…", theme::WARN)
+                        (i18n::t("● 正在自动保存…"), theme::WARN)
                     } else {
-                        ("● 已自动保存", Color32::from_rgb(0x6A, 0x9A, 0x4C))
+                        (i18n::t("● 已自动保存"), Color32::from_rgb(0x6A, 0x9A, 0x4C))
                     };
                     ui.label(RichText::new(label).size(12.0).color(color));
 
@@ -115,7 +127,7 @@ pub fn toolbar(app: &mut App, ctx: &egui::Context) {
 
                     let sel = app.tab().and_then(|t| t.view().selection);
                     ui.add_enabled_ui(sel.is_some(), |ui| {
-                        if ui.add(theme::tool_button("复制区域")).clicked() {
+                        if ui.add(theme::tool_button(i18n::t("复制区域"))).clicked() {
                             do_copy(app);
                         }
                     });
@@ -123,9 +135,9 @@ pub fn toolbar(app: &mut App, ctx: &egui::Context) {
                     let can_paste = app.clipboard.is_some();
                     ui.add_enabled_ui(can_paste, |ui| {
                         let label = if app.paste_mode {
-                            "粘贴区域（选择中…）"
+                            i18n::t("粘贴区域（选择中…）")
                         } else {
-                            "粘贴区域"
+                            i18n::t("粘贴区域")
                         };
                         let btn = egui::Button::new(label).fill(if app.paste_mode {
                             theme::DANGER
@@ -134,14 +146,14 @@ pub fn toolbar(app: &mut App, ctx: &egui::Context) {
                         });
                         if ui
                             .add(btn)
-                            .on_hover_text("进入粘贴定位模式：鼠标处显示红框，左键确认位置")
+                            .on_hover_text(i18n::t("进入粘贴定位模式：鼠标处显示红框，左键确认位置"))
                             .clicked()
                         {
                             app.paste_mode = !app.paste_mode;
                             app.paste_anchor = None;
                             if app.paste_mode {
                                 app.set_status(
-                                    "粘贴定位：移动鼠标选择位置，左键确认（右键取消）",
+                                    i18n::t("粘贴定位：移动鼠标选择位置，左键确认（右键取消）"),
                                     StatusKind::Info,
                                 );
                             }
@@ -149,17 +161,17 @@ pub fn toolbar(app: &mut App, ctx: &egui::Context) {
                     });
 
                     ui.add_enabled_ui(sel.is_some(), |ui| {
-                        ui.menu_button("导出区域", |ui| {
+                        ui.menu_button(i18n::t("导出区域"), |ui| {
                             if ui
                                 .button("Litematica (.litematic)")
-                                .on_hover_text("只存非空气方块，体积小，适合做结构")
+                                .on_hover_text(i18n::t("只存非空气方块，体积小，适合做结构"))
                                 .clicked()
                             {
                                 export_selection(app);
                                 ui.close();
                             }
                             if ui
-                                .button("SwiftMap 剪贴板 (.smclip)")
+                                .button(i18n::t("SwiftMap 剪贴板 (.smclip)"))
                                 .on_hover_text(
                                     "SwiftMap 模组的区块快照格式，含空气/群系/实体；\n\
                                      最多 7×7 区块，本程序导出一律是全部高度",
@@ -173,17 +185,17 @@ pub fn toolbar(app: &mut App, ctx: &egui::Context) {
                     });
 
                     if ui
-                        .add(theme::tool_button("导入区域"))
-                        .on_hover_text("可导入 .litematic / .schem / .smclip")
+                        .add(theme::tool_button(i18n::t("导入区域")))
+                        .on_hover_text(i18n::t("可导入 .litematic / .schem / .smclip"))
                         .clicked()
                     {
                         import_any(app);
                     }
 
                     if ui
-                        .add(theme::tool_button("导出全图"))
+                        .add(theme::tool_button(i18n::t("导出全图")))
                         .on_hover_text(
-                            "把整个世界渲染成 HTML 网页（可离线打开，鼠标查看坐标与群系）",
+                            i18n::t("把整个世界渲染成 HTML 网页（可离线打开，鼠标查看坐标与群系）"),
                         )
                         .clicked()
                     {
@@ -191,9 +203,9 @@ pub fn toolbar(app: &mut App, ctx: &egui::Context) {
                     }
 
                     if ui
-                        .add(theme::tool_button("保存缓存"))
+                        .add(theme::tool_button(i18n::t("保存缓存")))
                         .on_hover_text(
-                            "把已渲染的缩略图存到磁盘，下次打开同一存档可秒开（大存档推荐）",
+                            i18n::t("把已渲染的缩略图存到磁盘，下次打开同一存档可秒开（大存档推荐）"),
                         )
                         .clicked()
                     {
@@ -207,9 +219,9 @@ pub fn toolbar(app: &mut App, ctx: &egui::Context) {
                     let region_label = {
                         let n = app.tab().map(|t| t.view().regions.len()).unwrap_or(0);
                         if n > 0 {
-                            format!("已加载片区 ({n})")
+                            i18n::tf("已加载片区 ({n})", &[("n", n.to_string())])
                         } else {
-                            "已加载片区".to_string()
+                            i18n::t("已加载片区").to_string()
                         }
                     };
                     let selected = ui.add(
@@ -220,28 +232,28 @@ pub fn toolbar(app: &mut App, ctx: &egui::Context) {
                         }),
                     );
                     if selected
-                        .on_hover_text("列出所有互不相连的已加载区域，点击可跳转")
+                        .on_hover_text(i18n::t("列出所有互不相连的已加载区域，点击可跳转"))
                         .clicked()
                     {
                         app.show_regions = !app.show_regions;
                     }
 
                     let selected = ui.add(
-                        egui::Button::new("实体管理")
+                        egui::Button::new(i18n::t("实体管理"))
                             .fill(if app.show_entities { theme::ACCENT_SOFT } else { theme::FIELD }),
                     );
                     if selected.clicked() {
                         app.show_entities = !app.show_entities;
                     }
                     let selected = ui.add(
-                        egui::Button::new("区块列表")
+                        egui::Button::new(i18n::t("区块列表"))
                             .fill(if app.show_chunks { theme::ACCENT_SOFT } else { theme::FIELD }),
                     );
                     if selected.clicked() {
                         app.show_chunks = !app.show_chunks;
                     }
                     let selected = ui.add(
-                        egui::Button::new("游戏规则")
+                        egui::Button::new(i18n::t("游戏规则"))
                             .fill(if app.show_gamerules { theme::ACCENT_SOFT } else { theme::FIELD }),
                     );
                     if selected.clicked() {
@@ -255,9 +267,9 @@ pub fn toolbar(app: &mut App, ctx: &egui::Context) {
                         let multi = app.tab().map(|t| t.view().multi_select).unwrap_or(false);
                         let mut on = multi;
                         if ui
-                            .checkbox(&mut on, "多位置")
+                            .checkbox(&mut on, i18n::t("多位置"))
                             .on_hover_text(
-                                "勾选后可框选多个区域，每个区域独立保留；\n                                 左键或右键单击空白处，取消上一个选区",
+                                i18n::t("勾选后可框选多个区域，每个区域独立保留；\n                                 左键或右键单击空白处，取消上一个选区"),
                             )
                             .changed()
                         {
@@ -282,7 +294,7 @@ pub fn toolbar(app: &mut App, ctx: &egui::Context) {
                                 .unwrap_or(0);
                             if n > 0 {
                                 ui.label(
-                                    RichText::new(format!("已选 {n} 处"))
+                                    RichText::new(i18n::tf("已选 {n} 处", &[("n", n.to_string())]))
                                         .size(11.0)
                                         .color(theme::ACCENT),
                                 );
@@ -297,17 +309,17 @@ pub fn toolbar(app: &mut App, ctx: &egui::Context) {
                             .map(|t| t.view().canvas_size.is_some())
                             .unwrap_or(false);
                         if ui
-                            .add_enabled(can_invert, egui::Button::new("反选").small())
-                            .on_hover_text("把当前选区在可视范围内的补集设为新选区；屏幕外的部分不参与反选。")
+                            .add_enabled(can_invert, egui::Button::new(i18n::t("反选")).small())
+                            .on_hover_text(i18n::t("把当前选区在可视范围内的补集设为新选区；屏幕外的部分不参与反选。"))
                             .clicked()
                         {
                             match app.invert_selection() {
                                 Ok(0) => app.set_status(
-                                    "反选结果为空：可视范围已经被选满了",
+                                    i18n::t("反选结果为空：可视范围已经被选满了"),
                                     StatusKind::Info,
                                 ),
                                 Ok(n) => app.set_status(
-                                    format!("已反选：可视范围内得到 {n} 块区域"),
+                                    i18n::tf("已反选：可视范围内得到 {n} 块区域", &[("n", n.to_string())]),
                                     StatusKind::Info,
                                 ),
                                 Err(e) => app.set_status(e, StatusKind::Error),
@@ -322,16 +334,19 @@ pub fn toolbar(app: &mut App, ctx: &egui::Context) {
                     let (targets, total_chunks) = collect_delete_targets(app);
                     ui.add_enabled_ui(!targets.is_empty(), |ui| {
                         let btn = egui::Button::new(
-                            RichText::new("删除区块").color(Color32::WHITE),
+                            RichText::new(i18n::t("删除区块")).color(Color32::WHITE),
                         )
                         .fill(theme::DANGER);
                         let hint = if targets.len() > 1 {
-                            format!(
-                                "删除 {} 个选区，共 {total_chunks} 个区块（会先自动备份）",
-                                targets.len()
+                            i18n::tf(
+                                "删除 {selections} 个选区，共 {total_chunks} 个区块（会先自动备份）",
+                                &[
+                                    ("selections", targets.len().to_string()),
+                                    ("total_chunks", total_chunks.to_string()),
+                                ],
                             )
                         } else {
-                            "删除地图上框选的区块（会先自动备份）".to_string()
+                            i18n::t("删除地图上框选的区块（会先自动备份）").to_string()
                         };
                         if ui.add(btn).on_hover_text(hint).clicked() {
                             pending_toolbar_confirm = Some(ConfirmAction::DeleteChunks {
@@ -350,11 +365,11 @@ pub fn toolbar(app: &mut App, ctx: &egui::Context) {
                     let can_undo = app.last_backup.is_some();
                     ui.add_enabled_ui(can_undo, |ui| {
                         let hint = match &app.last_backup {
-                            Some(b) => format!("撤销：{}  ({})", b.label, b.dir.display()),
-                            None => "还没有可撤销的操作".to_string(),
+                            Some(b) => tr!("撤销：{}  ({})", b.label, b.dir.display()),
+                            None => i18n::t("还没有可撤销的操作").to_string(),
                         };
                         if ui
-                            .add(egui::Button::new("撤销"))
+                            .add(egui::Button::new(i18n::t("撤销")))
                             .on_hover_text(hint)
                             .clicked()
                         {
@@ -364,8 +379,8 @@ pub fn toolbar(app: &mut App, ctx: &egui::Context) {
 
                     // ---- 重载存档 ----
                     if ui
-                        .add(egui::Button::new("重载存档"))
-                        .on_hover_text("丢弃内存中的扫描结果，重新从磁盘读取")
+                        .add(egui::Button::new(i18n::t("重载存档")))
+                        .on_hover_text(i18n::t("丢弃内存中的扫描结果，重新从磁盘读取"))
                         .clicked()
                     {
                         pending_reload = true;
@@ -375,16 +390,40 @@ pub fn toolbar(app: &mut App, ctx: &egui::Context) {
                     // 用 right_to_left 布局把它推到这一行的最右端
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                         if ui
-                            .add(egui::Button::new("关于"))
-                            .on_hover_text(concat!(
-                                "Minecraft 存档管理器 v",
+                            .add(egui::Button::new(i18n::t("关于")))
+                            .on_hover_text(format!(
+                                "{}{} {}",
+                                i18n::t("Minecraft 存档管理器 v"),
                                 env!("CARGO_PKG_VERSION"),
-                                " 正式版\n作者：黑山大叔"
+                                i18n::t("正式版\n作者：黑山大叔")
                             ))
                             .clicked()
                         {
                             pending_about = true;
                         }
+
+                        // ---- 语言切换 ----
+                        // 菜单里同时给出「跟随系统」和两种具体语言；
+                        // 选择后立即生效并写回 config.json。
+                        ui.menu_button(i18n::t("语言"), |ui| {
+                            for (lang, label) in [
+                                (None, i18n::t("跟随系统")),
+                                (Some(i18n::Lang::Zh), "简体中文"),
+                                (Some(i18n::Lang::En), "English"),
+                            ] {
+                                let selected = match lang {
+                                    None => i18n::is_auto(),
+                                    Some(l) => !i18n::is_auto() && i18n::current() == l,
+                                };
+                                if ui.selectable_label(selected, label).clicked() {
+                                    match lang {
+                                        Some(l) => i18n::set_language(l),
+                                        None => i18n::set_auto(),
+                                    }
+                                    ui.close_menu();
+                                }
+                            }
+                        });
                     });
                 });
             });
@@ -414,7 +453,7 @@ pub fn toolbar(app: &mut App, ctx: &egui::Context) {
 /// 撤销上一次写操作：把备份目录里的文件原样还原。
 fn undo_last(app: &mut App) {
     let Some(backup) = app.last_backup.clone() else {
-        app.set_status("没有可撤销的操作", StatusKind::Info);
+        app.set_status(i18n::t("没有可撤销的操作"), StatusKind::Info);
         return;
     };
     let Some(tab) = app.tab() else { return };
@@ -423,24 +462,34 @@ fn undo_last(app: &mut App) {
     match mcworld_core::safety::restore_from_backup(&root, &backup.dir) {
         Ok(n) => {
             app.set_status(
-                format!("已撤销：{}（还原 {n} 个文件）", backup.label),
+                i18n::tf(
+                    "已撤销：{label}（还原 {n} 个文件）",
+                    &[("label", backup.label.clone()), ("n", n.to_string())],
+                ),
                 StatusKind::Success,
             );
             app.last_backup = None;
             app.refresh_current();
         }
-        Err(e) => app.set_status(format!("撤销失败: {e}"), StatusKind::Error),
+        Err(e) => app.set_status(
+            i18n::tf("撤销失败: {e}", &[("e", e.to_string())]),
+            StatusKind::Error,
+        ),
     }
 }
 
 fn do_copy(app: &mut App) {
     let Some(tab) = app.tab() else { return };
-    let Some(sel) = tab.view().selection else { return };
+    let Some(sel) = tab.view().selection else {
+        return;
+    };
     let (x0, z0, x1, z1) = sel.normalized();
-    let Some(dim) = tab.dim().cloned() else { return };
+    let Some(dim) = tab.dim().cloned() else {
+        return;
+    };
     let root = tab.path.clone();
     app.jobs.spawn_copy(root, dim, x0, z0, x1, z1, true);
-    app.set_status("正在复制选区…", StatusKind::Info);
+    app.set_status(i18n::t("正在复制选区…"), StatusKind::Info);
 }
 
 /// 收集本次操作要处理的选区（已归一化的区块范围）。
@@ -485,7 +534,7 @@ fn export_smclip(app: &mut App) {
     // 收集要导出的选区：多选模式下是已确认列表 + 当前选区，单选模式只有当前选区
     let (targets, _) = collect_delete_targets(app);
     if targets.is_empty() {
-        app.set_status("没有选区可导出", StatusKind::Info);
+        app.set_status(i18n::t("没有选区可导出"), StatusKind::Info);
         return;
     }
 
@@ -495,8 +544,16 @@ fn export_smclip(app: &mut App) {
         let sz = d - b + 1;
         if sx > 7 || sz > 7 {
             app.set_status(
-                format!(
-                    ".smclip 最多 7×7 区块，选区 ({a},{b})→({c},{d}) 是 {sx}×{sz}，请缩小"
+                i18n::tf(
+                    ".smclip 最多 7×7 区块，选区 ({a},{b})→({c},{d}) 是 {sx}×{sz}，请缩小",
+                    &[
+                        ("a", a.to_string()),
+                        ("b", b.to_string()),
+                        ("c", c.to_string()),
+                        ("d", d.to_string()),
+                        ("sx", sx.to_string()),
+                        ("sz", sz.to_string()),
+                    ],
                 ),
                 StatusKind::Error,
             );
@@ -514,23 +571,28 @@ fn export_smclip(app: &mut App) {
         let (a, b, c, d) = targets[0];
         format!("{dim_name}_{a}_{b}_{}x{}.smclip", c - a + 1, d - b + 1)
     } else {
-        format!("{dim_name}_选区.smclip")
+        i18n::tf(
+            "{dim_name}_选区.smclip",
+            &[("dim_name", dim_name.to_string())],
+        )
     };
 
     let Some(path) = rfd::FileDialog::new()
         .set_title(if targets.len() > 1 {
-            "导出为多个 .smclip（程序会自动加序号）"
+            i18n::t("导出为多个 .smclip（程序会自动加序号）")
         } else {
-            "导出为 SwiftMap 剪贴板 (.smclip)"
+            i18n::t("导出为 SwiftMap 剪贴板 (.smclip)")
         })
         .set_file_name(&default_name)
-        .add_filter("SwiftMap 剪贴板", &["smclip"])
+        .add_filter(i18n::t("SwiftMap 剪贴板"), &["smclip"])
         .save_file()
     else {
         return;
     };
 
-    let Some(dim) = tab.dim().cloned() else { return };
+    let Some(dim) = tab.dim().cloned() else {
+        return;
+    };
     let root = tab.path.clone();
 
     // 多选区：按用户选的文件名，尾部追加 _1 _2 _3…
@@ -563,7 +625,7 @@ fn export_smclip(app: &mut App) {
 
     if targets.len() > 1 {
         app.set_status(
-            format!(
+            tr!(
                 "正在导出 {} 个选区（文件名自动加 _1.._{}）…",
                 targets.len(),
                 targets.len()
@@ -571,21 +633,21 @@ fn export_smclip(app: &mut App) {
             StatusKind::Info,
         );
     } else {
-        app.set_status("正在导出 .smclip…", StatusKind::Info);
+        app.set_status(i18n::t("正在导出 .smclip…"), StatusKind::Info);
     }
 }
 
 /// 导入 SwiftMap 的 `.smclip` 到剪贴板，之后照常走「粘贴区域」流程。
 fn import_smclip(app: &mut App) {
     let Some(path) = rfd::FileDialog::new()
-        .set_title("导入 SwiftMap 剪贴板 (.smclip)")
-        .add_filter("SwiftMap 剪贴板", &["smclip"])
+        .set_title(i18n::t("导入 SwiftMap 剪贴板 (.smclip)"))
+        .add_filter(i18n::t("SwiftMap 剪贴板"), &["smclip"])
         .pick_file()
     else {
         return;
     };
     app.jobs.spawn_import_smclip(path);
-    app.set_status("正在导入 .smclip…", StatusKind::Info);
+    app.set_status(i18n::t("正在导入 .smclip…"), StatusKind::Info);
 }
 
 fn export_selection(app: &mut App) {
@@ -593,7 +655,7 @@ fn export_selection(app: &mut App) {
 
     let (targets, _) = collect_delete_targets(app);
     if targets.is_empty() {
-        app.set_status("没有选区可导出", StatusKind::Info);
+        app.set_status(i18n::t("没有选区可导出"), StatusKind::Info);
         return;
     }
 
@@ -606,23 +668,28 @@ fn export_selection(app: &mut App) {
         let (a, b, c, d) = targets[0];
         format!("{dim_name}_{a}_{b}_{c}_{d}.litematic")
     } else {
-        format!("{dim_name}_选区.litematic")
+        i18n::tf(
+            "{dim_name}_选区.litematic",
+            &[("dim_name", dim_name.to_string())],
+        )
     };
 
     let Some(path) = rfd::FileDialog::new()
         .set_title(if targets.len() > 1 {
-            "导出为多个 .litematic（程序会自动加序号）"
+            i18n::t("导出为多个 .litematic（程序会自动加序号）")
         } else {
-            "导出选区为 .litematic"
+            i18n::t("导出选区为 .litematic")
         })
         .set_file_name(&default_name)
-        .add_filter("Litematica 结构", &["litematic"])
+        .add_filter(i18n::t("Litematica 结构"), &["litematic"])
         .save_file()
     else {
         return;
     };
 
-    let Some(dim) = tab.dim().cloned() else { return };
+    let Some(dim) = tab.dim().cloned() else {
+        return;
+    };
     let root = tab.path.clone();
 
     // 多选区：尾部追加 _1 _2 _3…
@@ -646,22 +713,32 @@ fn export_selection(app: &mut App) {
         };
         match crate::export::export_litematic(&root, &dim, *x0, *z0, *x1, *z1, &out) {
             Ok(_) => ok += 1,
-            Err(e) => errs.push(format!("第 {} 处: {e}", i + 1)),
+            Err(e) => errs.push(i18n::tf(
+                "第 {index} 处: {e}",
+                &[("index", (i + 1).to_string()), ("e", e.to_string())],
+            )),
         }
     }
 
     if errs.is_empty() {
         app.set_status(
             if targets.len() > 1 {
-                format!("已导出 {} 个 .litematic（自动加序号）", ok)
+                tr!("已导出 {} 个 .litematic（自动加序号）", ok)
             } else {
-                "已导出 .litematic".to_string()
+                i18n::t("已导出 .litematic").to_string()
             },
             StatusKind::Success,
         );
     } else {
         app.set_status(
-            format!("成功 {ok} 个，失败 {}: {}", errs.len(), errs.join("; ")),
+            i18n::tf(
+                "成功 {ok} 个，失败 {failed}: {errors}",
+                &[
+                    ("ok", ok.to_string()),
+                    ("failed", errs.len().to_string()),
+                    ("errors", errs.join("; ")),
+                ],
+            ),
             StatusKind::Error,
         );
     }
@@ -673,10 +750,13 @@ fn export_selection(app: &mut App) {
 /// - `.litematic` / `.schem` → 结构文件（暂未实现）
 fn import_any(app: &mut App) {
     let Some(path) = rfd::FileDialog::new()
-        .set_title("导入区域文件")
-        .add_filter("支持的格式", &["smclip", "litematic", "schem", "schematic"])
-        .add_filter("SwiftMap 剪贴板", &["smclip"])
-        .add_filter("结构文件", &["litematic", "schem", "schematic"])
+        .set_title(i18n::t("导入区域文件"))
+        .add_filter(
+            i18n::t("支持的格式"),
+            &["smclip", "litematic", "schem", "schematic"],
+        )
+        .add_filter(i18n::t("SwiftMap 剪贴板"), &["smclip"])
+        .add_filter(i18n::t("结构文件"), &["litematic", "schem", "schematic"])
         .pick_file()
     else {
         return;
@@ -690,11 +770,11 @@ fn import_any(app: &mut App) {
     match ext.as_str() {
         "smclip" => {
             app.jobs.spawn_import_smclip(path);
-            app.set_status("正在导入 .smclip…", StatusKind::Info);
+            app.set_status(i18n::t("正在导入 .smclip…"), StatusKind::Info);
         }
         _ => {
             app.set_status(
-                format!(
+                tr!(
                     "已选择 {} —— {} 结构导入尚未实现，当前只支持 .smclip",
                     path.display(),
                     ext
@@ -707,14 +787,14 @@ fn import_any(app: &mut App) {
 
 fn import_schematic(app: &mut App) {
     let Some(path) = rfd::FileDialog::new()
-        .set_title("导入结构文件")
-        .add_filter("结构文件", &["litematic", "schem", "schematic"])
+        .set_title(i18n::t("导入结构文件"))
+        .add_filter(i18n::t("结构文件"), &["litematic", "schem", "schematic"])
         .pick_file()
     else {
         return;
     };
     app.set_status(
-        format!(
+        tr!(
             "已选择 {} —— 结构粘贴功能需先选中目标位置（下一步实现）",
             path.display()
         ),
@@ -738,18 +818,22 @@ pub fn sidebar(app: &mut App, ctx: &egui::Context) {
             if app.tabs.is_empty() {
                 ui.add_space(40.0);
                 ui.vertical_centered(|ui| {
-                    ui.label(theme::section_title("尚未打开存档"));
+                    ui.label(theme::section_title(i18n::t("尚未打开存档")));
                     ui.add_space(8.0);
                     ui.label(
-                        RichText::new("点击右上角「打开新存档」\n选择包含 level.dat 的文件夹")
-                            .size(12.0)
-                            .color(theme::TEXT_DIM),
+                        RichText::new(i18n::t(
+                            "点击右上角「打开新存档」\n选择包含 level.dat 的文件夹",
+                        ))
+                        .size(12.0)
+                        .color(theme::TEXT_DIM),
                     );
                 });
                 return;
             }
 
-            let Some(tab) = app.tabs.get(app.active) else { return };
+            let Some(tab) = app.tabs.get(app.active) else {
+                return;
+            };
             let locked = tab.world.is_locked();
 
             // 本帧只读取侧边栏数据，所有会改动 app 的操作先收集到 pending_*，
@@ -774,7 +858,7 @@ pub fn sidebar(app: &mut App, ctx: &egui::Context) {
                         .corner_radius(6);
                     frame.show(ui, |ui| {
                         ui.label(
-                            RichText::new("! 存档正被游戏占用，写入将被拒绝")
+                            RichText::new(i18n::t("! 存档正被游戏占用，写入将被拒绝"))
                                 .size(12.0)
                                 .color(theme::DANGER),
                         );
@@ -782,14 +866,17 @@ pub fn sidebar(app: &mut App, ctx: &egui::Context) {
                     ui.add_space(8.0);
                 }
 
-                field(ui, "存档名称", &tab.edit_name, |_| {});
-                info_row(ui, "游戏版本", &tab.world.level.version_name());
-                info_row(ui, "数据版本", &tab.world.level.data_version().to_string());
+                field(ui, i18n::t("存档名称"), &tab.edit_name, |_| {});
+                info_row(ui, i18n::t("游戏版本"), &tab.world.level.version_name());
                 info_row(
                     ui,
-                    "种子",
-                    &tab
-                        .world
+                    i18n::t("数据版本"),
+                    &tab.world.level.data_version().to_string(),
+                );
+                info_row(
+                    ui,
+                    i18n::t("种子"),
+                    &tab.world
                         .seed()
                         .map(|s| s.to_string())
                         .unwrap_or_else(|| "—".into()),
@@ -797,41 +884,62 @@ pub fn sidebar(app: &mut App, ctx: &egui::Context) {
 
                 // ---- 可点选：游戏模式 ----
                 let mut gametype = tab.edit_gametype;
-                combo_row(ui, "游戏模式", &mut gametype, &[
-                    (0, "生存"), (1, "创造"), (2, "冒险"), (3, "旁观"),
-                ]);
+                combo_row(
+                    ui,
+                    i18n::t("游戏模式"),
+                    &mut gametype,
+                    &[
+                        (0, i18n::t("生存")),
+                        (1, i18n::t("创造")),
+                        (2, i18n::t("冒险")),
+                        (3, i18n::t("旁观")),
+                    ],
+                );
 
                 // ---- 可点选：游戏难度 ----
                 let mut difficulty = tab.edit_difficulty;
-                combo_row(ui, "游戏难度", &mut difficulty, &[
-                    (0, "和平"), (1, "简单"), (2, "普通"), (3, "困难"),
-                ]);
+                combo_row(
+                    ui,
+                    i18n::t("游戏难度"),
+                    &mut difficulty,
+                    &[
+                        (0, i18n::t("和平")),
+                        (1, i18n::t("简单")),
+                        (2, i18n::t("普通")),
+                        (3, i18n::t("困难")),
+                    ],
+                );
 
                 // ---- 可点选：作弊 ----
                 let mut cheats = tab.edit_cheats;
-                combo_bool_row(ui, "作弊", &mut cheats);
+                combo_bool_row(ui, i18n::t("作弊"), &mut cheats);
 
                 // ---- 可点选：硬核 ----
                 let mut hardcore = tab.edit_hardcore;
-                combo_bool_row(ui, "硬核", &mut hardcore);
+                combo_bool_row(ui, i18n::t("硬核"), &mut hardcore);
 
                 // 写回编辑缓冲留到滚动区外统一处理，避免与 tab 借用冲突
                 combo_edit = Some((gametype, difficulty, cheats, hardcore));
 
                 // ---- 可输入：出生点 ----
                 let mut spawn = tab.spawn_buf;
-                ui.label(theme::section_title("出生点"));
+                ui.label(theme::section_title(i18n::t("出生点")));
                 ui.add_space(2.0);
                 ui.horizontal(|ui| {
                     ui.add(egui::DragValue::new(&mut spawn.0).speed(1.0).prefix("X "));
-                    ui.add(egui::DragValue::new(&mut spawn.1).speed(1.0).prefix("Y ").range(-64..=320));
+                    ui.add(
+                        egui::DragValue::new(&mut spawn.1)
+                            .speed(1.0)
+                            .prefix("Y ")
+                            .range(-64..=320),
+                    );
                     ui.add(egui::DragValue::new(&mut spawn.2).speed(1.0).prefix("Z "));
                 });
                 ui.add_space(8.0);
 
                 // ---- 可输入：玩家坐标 ----
                 let mut player = tab.player_buf;
-                ui.label(theme::section_title("玩家坐标"));
+                ui.label(theme::section_title(i18n::t("玩家坐标")));
                 ui.add_space(2.0);
                 ui.horizontal(|ui| {
                     ui.add(egui::DragValue::new(&mut player.0).speed(1.0).prefix("X "));
@@ -849,7 +957,7 @@ pub fn sidebar(app: &mut App, ctx: &egui::Context) {
                 player_edit = Some(player);
 
                 ui.add_space(10.0);
-                ui.label(theme::section_title("维度"));
+                ui.label(theme::section_title(i18n::t("维度")));
                 ui.add_space(4.0);
 
                 let dims: Vec<(String, String)> = tab
@@ -862,10 +970,16 @@ pub fn sidebar(app: &mut App, ctx: &egui::Context) {
                 for (i, (_id, display)) in dims.iter().enumerate() {
                     let active = i == tab.current_dim;
                     let label = format!("{display}");
-                    let btn = egui::Button::new(
-                        RichText::new(label).color(if active { theme::TEXT } else { theme::TEXT_DIM }),
-                    )
-                    .fill(if active { theme::ACCENT_SOFT } else { theme::FIELD })
+                    let btn = egui::Button::new(RichText::new(label).color(if active {
+                        theme::TEXT
+                    } else {
+                        theme::TEXT_DIM
+                    }))
+                    .fill(if active {
+                        theme::ACCENT_SOFT
+                    } else {
+                        theme::FIELD
+                    })
                     .min_size(Vec2::new(ui.available_width(), 26.0));
                     if ui.add(btn).clicked() {
                         switch = Some(i);
@@ -876,11 +990,15 @@ pub fn sidebar(app: &mut App, ctx: &egui::Context) {
                 }
 
                 ui.add_space(10.0);
-                ui.label(theme::section_title("统计"));
+                ui.label(theme::section_title(i18n::t("统计")));
                 ui.add_space(4.0);
 
                 let chunk_count = tab.chunks_of_current().len();
-                let full = tab.chunks_of_current().iter().filter(|c| c.is_full()).count();
+                let full = tab
+                    .chunks_of_current()
+                    .iter()
+                    .filter(|c| c.is_full())
+                    .count();
                 let ent_count = tab.entities_of_current().len();
                 let be = tab
                     .block_entities
@@ -889,48 +1007,60 @@ pub fn sidebar(app: &mut App, ctx: &egui::Context) {
                     .unwrap_or(0);
 
                 if chunk_count == 0 {
-                    ui.label(RichText::new("正在扫描…").size(12.0).color(theme::TEXT_DIM));
+                    ui.label(
+                        RichText::new(i18n::t("正在扫描…"))
+                            .size(12.0)
+                            .color(theme::TEXT_DIM),
+                    );
                 } else {
-                    info_row(ui, "区块", &format!("{chunk_count}（完整 {full}）"));
-                    info_row(ui, "未生成", &format!("{}", chunk_count - full));
-                    info_row(ui, "实体", &ent_count.to_string());
-                    info_row(ui, "方块实体", &be.to_string());
+                    info_row(
+                        ui,
+                        i18n::t("区块"),
+                        &i18n::tf(
+                            "{chunk_count}（完整 {full}）",
+                            &[
+                                ("chunk_count", chunk_count.to_string()),
+                                ("full", full.to_string()),
+                            ],
+                        ),
+                    );
+                    info_row(ui, i18n::t("未生成"), &format!("{}", chunk_count - full));
+                    info_row(ui, i18n::t("实体"), &ent_count.to_string());
+                    info_row(ui, i18n::t("方块实体"), &be.to_string());
                 }
 
                 // SwiftMap 小地图模组数据：有就用它渲染地图，比扫描存档快得多
                 if let Some(sm) = &tab.swiftmap {
                     ui.add_space(10.0);
-                    ui.label(theme::section_title("SwiftMap 小地图"));
+                    ui.label(theme::section_title(i18n::t("SwiftMap 小地图")));
                     let dim_id = tab.dim_id();
                     if let Some(d) = sm.dimensions.iter().find(|d| d.dim_id == dim_id) {
-                        info_row(ui, "本维度容器", &d.containers.len().to_string());
+                        info_row(ui, i18n::t("本维度容器"), &d.containers.len().to_string());
                         if let Some(v) = d.format_version {
-                            info_row(ui, "格式版本", &v.to_string());
+                            info_row(ui, i18n::t("格式版本"), &v.to_string());
                         }
                         if let Some(p) = &d.producer {
-                            ui.label(
-                                RichText::new(p).size(11.0).color(theme::TEXT_DIM),
-                            );
+                            ui.label(RichText::new(p).size(11.0).color(theme::TEXT_DIM));
                         }
                     } else {
-                        info_row(ui, "本维度", "无数据");
+                        info_row(ui, i18n::t("本维度"), i18n::t("无数据"));
                     }
                 }
 
                 if let Some(cb) = &app.clipboard {
                     ui.add_space(10.0);
-                    ui.label(theme::section_title("剪贴板"));
-                    info_row(ui, "区块数", &cb.chunk_count().to_string());
-                    info_row(ui, "方块实体", &cb.block_entities.to_string());
-                    info_row(ui, "实体", &cb.entities.to_string());
-                    info_row(ui, "来源", &cb.source_dimension);
+                    ui.label(theme::section_title(i18n::t("剪贴板")));
+                    info_row(ui, i18n::t("区块数"), &cb.chunk_count().to_string());
+                    info_row(ui, i18n::t("方块实体"), &cb.block_entities.to_string());
+                    info_row(ui, i18n::t("实体"), &cb.entities.to_string());
+                    info_row(ui, i18n::t("来源"), &cb.source_dimension);
                 }
             });
 
             // 侧边栏绘制完成，借用结束，此时再执行操作
             if let Some(i) = pending_switch {
                 if let Some(tab) = app.tabs.get_mut(app.active) {
-                    // 只切换"当前维度"，不动任何已加载的数据。
+                    // 只切换i18n::t("当前维度")，不动任何已加载的数据。
                     // 各维度的地图纹理、相机、选区、片区都各自保存，切回来原样恢复。
                     tab.current_dim = i;
                     tab.ensure_view(&tab.dim_id());
@@ -1008,14 +1138,18 @@ pub fn sidebar(app: &mut App, ctx: &egui::Context) {
 fn combo_bool_row(ui: &mut egui::Ui, label: &str, value: &mut bool) {
     ui.label(theme::section_title(label));
     ui.add_space(2.0);
-    let current = if *value { "开启" } else { "关闭" };
+    let current = if *value {
+        i18n::t("开启")
+    } else {
+        i18n::t("关闭")
+    };
 
     egui::ComboBox::from_id_salt(format!("combo-b-{label}"))
         .selected_text(RichText::new(current).color(theme::TEXT))
         .width(ui.available_width() - 8.0)
         .show_ui(ui, |ui| {
-            ui.selectable_value(value, false, "关闭");
-            ui.selectable_value(value, true, "开启");
+            ui.selectable_value(value, false, i18n::t("关闭"));
+            ui.selectable_value(value, true, i18n::t("开启"));
         });
     ui.add_space(8.0);
 }
@@ -1070,21 +1204,21 @@ fn info_row(ui: &mut egui::Ui, label: &str, value: &str) {
 
 pub fn game_type_label(v: i32) -> &'static str {
     match v {
-        0 => "生存",
-        1 => "创造",
-        2 => "冒险",
-        3 => "旁观",
-        _ => "未知",
+        0 => i18n::t("生存"),
+        1 => i18n::t("创造"),
+        2 => i18n::t("冒险"),
+        3 => i18n::t("旁观"),
+        _ => i18n::t("未知"),
     }
 }
 
 pub fn difficulty_label(v: i32) -> &'static str {
     match v {
-        0 => "和平",
-        1 => "简单",
-        2 => "普通",
-        3 => "困难",
-        _ => "未知",
+        0 => i18n::t("和平"),
+        1 => i18n::t("简单"),
+        2 => i18n::t("普通"),
+        3 => i18n::t("困难"),
+        _ => i18n::t("未知"),
     }
 }
 
@@ -1103,12 +1237,16 @@ pub fn map_area(app: &mut App, ctx: &egui::Context) {
     let mut paste_cancelled = false;
 
     egui::CentralPanel::default()
-        .frame(egui::Frame::new().fill(theme::BG).inner_margin(egui::Margin::same(12)))
+        .frame(
+            egui::Frame::new()
+                .fill(theme::BG)
+                .inner_margin(egui::Margin::same(12)),
+        )
         .show(ctx, |ui| {
             if app.tabs.is_empty() {
                 ui.centered_and_justified(|ui| {
                     ui.label(
-                        RichText::new("打开一个存档开始编辑")
+                        RichText::new(i18n::t("打开一个存档开始编辑"))
                             .size(16.0)
                             .color(theme::TEXT_DIM),
                     );
@@ -1132,21 +1270,33 @@ pub fn map_area(app: &mut App, ctx: &egui::Context) {
 
                 // 网格开关
                 let grid_on = app.show_grid;
-                let label = if grid_on { "▣ 网格：开" } else { "▢ 网格：关" };
-                let btn = egui::Button::new(
-                    RichText::new(label)
-                        .size(12.0)
-                        .color(if grid_on { Color32::WHITE } else { theme::TEXT }),
-                )
+                let label = if grid_on {
+                    i18n::t("▣ 网格：开")
+                } else {
+                    i18n::t("▢ 网格：关")
+                };
+                let btn = egui::Button::new(RichText::new(label).size(12.0).color(if grid_on {
+                    Color32::WHITE
+                } else {
+                    theme::TEXT
+                }))
                 .fill(if grid_on { theme::ACCENT } else { theme::FIELD })
                 .stroke(egui::Stroke::new(1.0, theme::BORDER))
                 .min_size(Vec2::new(84.0, 22.0));
-                if ui.add(btn).on_hover_text("显示 / 隐藏区块边界网格").clicked() {
+                if ui
+                    .add(btn)
+                    .on_hover_text(i18n::t("显示 / 隐藏区块边界网格"))
+                    .clicked()
+                {
                     app.show_grid = !app.show_grid;
                 }
 
                 // 跳转
-                ui.label(RichText::new("跳转").size(11.0).color(theme::TEXT_DIM));
+                ui.label(
+                    RichText::new(i18n::t("跳转"))
+                        .size(11.0)
+                        .color(theme::TEXT_DIM),
+                );
                 let mut gx = app.goto_x.clone();
                 let mut gz = app.goto_z.clone();
                 ui.add(
@@ -1162,7 +1312,7 @@ pub fn map_area(app: &mut App, ctx: &egui::Context) {
                 app.goto_x = gx;
                 app.goto_z = gz;
                 let parse = |s: &str| s.trim().parse::<f32>().ok();
-                if ui.small_button("跳转").clicked() {
+                if ui.small_button(i18n::t("跳转")).clicked() {
                     if let (Some(x), Some(z)) = (parse(&app.goto_x), parse(&app.goto_z)) {
                         if let Some(tab) = app.tabs.get_mut(app.active) {
                             let v = tab.view_mut();
@@ -1172,10 +1322,13 @@ pub fn map_area(app: &mut App, ctx: &egui::Context) {
                             }
                         }
                     } else {
-                        app.set_status("请输入有效的 X / Z 坐标", crate::StatusKind::Error);
+                        app.set_status(
+                            i18n::t("请输入有效的 X / Z 坐标"),
+                            crate::StatusKind::Error,
+                        );
                     }
                 }
-                if ui.small_button("填入出生点").clicked() {
+                if ui.small_button(i18n::t("填入出生点")).clicked() {
                     if let Some(tab) = app.tab() {
                         let (sx, _sy, sz) = tab.world.level.spawn();
                         app.goto_x = sx.to_string();
@@ -1184,16 +1337,24 @@ pub fn map_area(app: &mut App, ctx: &egui::Context) {
                 }
 
                 // 渲染高度
-                ui.label(RichText::new("高度").size(11.0).color(theme::TEXT_DIM));
+                ui.label(
+                    RichText::new(i18n::t("高度"))
+                        .size(11.0)
+                        .color(theme::TEXT_DIM),
+                );
                 let dim_id = app.tab().map(|t| t.dim_id()).unwrap_or_default();
                 let is_nether = dim_id == "minecraft:the_nether";
                 let mut mode = if app.render_y.is_some() { 1 } else { 0 };
                 ui.selectable_value(
                     &mut mode,
                     0,
-                    if is_nether { "默认 Y65" } else { "默认 地表" },
+                    if is_nether {
+                        i18n::t("默认 Y65")
+                    } else {
+                        i18n::t("默认 地表")
+                    },
                 );
-                ui.selectable_value(&mut mode, 1, "自定义");
+                ui.selectable_value(&mut mode, 1, i18n::t("自定义"));
                 if mode == 1 {
                     let mut y = app.render_y.unwrap_or(if is_nether { 65 } else { 64 });
                     let changed = ui
@@ -1207,7 +1368,7 @@ pub fn map_area(app: &mut App, ctx: &egui::Context) {
                     if changed || app.render_y.is_none() {
                         app.render_y = Some(y);
                     }
-                    if ui.small_button("应用").clicked() {
+                    if ui.small_button(i18n::t("应用")).clicked() {
                         app.resample_current();
                     }
                 } else if app.render_y.is_some() {
@@ -1217,15 +1378,17 @@ pub fn map_area(app: &mut App, ctx: &egui::Context) {
 
                 // 右侧：缩放 / 定位
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    let Some(tab) = app.tabs.get_mut(app.active) else { return };
-                    if ui.small_button("回到玩家").clicked() {
+                    let Some(tab) = app.tabs.get_mut(app.active) else {
+                        return;
+                    };
+                    if ui.small_button(i18n::t("回到玩家")).clicked() {
                         if let Some(p) = tab.world.player_pos() {
                             let v = tab.view_mut();
                             v.camera.center = Vec2::new(p[0] as f32, p[2] as f32);
                             v.camera.scale = 2.0;
                         }
                     }
-                    if ui.small_button("回到出生点").clicked() {
+                    if ui.small_button(i18n::t("回到出生点")).clicked() {
                         let (sx, _sy, sz) = tab.world.level.spawn();
                         let v = tab.view_mut();
                         v.camera.center = Vec2::new(sx as f32, sz as f32);
@@ -1304,10 +1467,12 @@ pub fn map_area(app: &mut App, ctx: &egui::Context) {
                 confirmed,
             };
 
-            // 记录地图画布在本帧的像素矩形，供"按视口加载区块"使用。
+            // 记录地图画布在本帧的像素矩形，供i18n::t("按视口加载区块")使用。
             map_viewport = Some(ui.available_rect_before_wrap());
 
-            let Some(tab) = app.tabs.get_mut(app.active) else { return };
+            let Some(tab) = app.tabs.get_mut(app.active) else {
+                return;
+            };
             // 同一个 DimView 里同时读 map、写 camera/selection：
             // 先取出一次可变引用，再拆成字段借用，避免重复借用冲突。
             let v = tab.view_mut();
@@ -1324,7 +1489,7 @@ pub fn map_area(app: &mut App, ctx: &egui::Context) {
             // 记录画布尺寸：fit_all 要按真实宽高比例算缩放
             v.canvas_size = Some((resp.canvas_w, resp.canvas_h));
 
-            // ---- "加载中"提示（画在画布右上角）----
+            // ---- i18n::t("加载中")提示（画在画布右上角）----
             {
                 let loading = v.loading;
                 let pending_n = v.pending.len();
@@ -1333,7 +1498,10 @@ pub fn map_area(app: &mut App, ctx: &egui::Context) {
                         .request_repaint_after(std::time::Duration::from_millis(150));
                     let painter = ui.painter();
                     let vp = ui.max_rect();
-                    let text = format!("加载中…  剩余 {pending_n} 个区块");
+                    let text = i18n::tf(
+                        "加载中…  剩余 {pending_n} 个区块",
+                        &[("pending_n", pending_n.to_string())],
+                    );
                     let galley = painter.layout_no_wrap(
                         text,
                         egui::FontId::proportional(13.0),
@@ -1369,7 +1537,7 @@ pub fn map_area(app: &mut App, ctx: &egui::Context) {
             //   1. 相机中心移动超过 2 个区块（拖动 / 跳转）
             //   2. 缩放比例变了 —— 缩小之后视野内会露出大量没加载的区块，
             //      而中心没动。早期只看中心位移，缩小时完全不补载，
-            //      表现就是"缩小后地图空着，转半天也不出来"。
+            //      表现就是i18n::t("缩小后地图空着，转半天也不出来")。
             //   3. 上一批已经快处理完，但还没加载完 —— 否则一次最多只排
             //      1024 个，剩下的永远等不到下一次触发。
             {
@@ -1452,7 +1620,7 @@ pub fn map_area(app: &mut App, ctx: &egui::Context) {
                 let painter = ui.painter();
                 let area = ui.max_rect();
                 let galley = painter.layout_no_wrap(
-                    "编辑存档有风险，请谨慎操作".to_string(),
+                    i18n::t("编辑存档有风险，请谨慎操作").to_string(),
                     egui::FontId::proportional(13.0),
                     Color32::from_rgba_unmultiplied(0xFF, 0xFF, 0xFF, a),
                 );
@@ -1491,22 +1659,22 @@ pub fn map_area(app: &mut App, ctx: &egui::Context) {
             });
         });
 
-        app.hover_info = hover_out;
-        if paste_done {
-            app.set_status("已选择粘贴位置，请确认", StatusKind::Info);
-        }
-        if paste_cancelled {
-            app.set_status("已取消粘贴定位", StatusKind::Info);
-        }
-        if show_about {
-            app.show_about = true;
-        }
+    app.hover_info = hover_out;
+    if paste_done {
+        app.set_status(i18n::t("已选择粘贴位置，请确认"), StatusKind::Info);
+    }
+    if paste_cancelled {
+        app.set_status(i18n::t("已取消粘贴定位"), StatusKind::Info);
+    }
+    if show_about {
+        app.show_about = true;
+    }
 
-        // 视口内还有没采样的区块 → 排进后台队列。
-        // 这里放在绘制之后，拿到的 viewport 才是本帧真实尺寸。
-        if viewport_needs_load {
-            app.request_viewport_sample(map_viewport);
-        }
+    // 视口内还有没采样的区块 → 排进后台队列。
+    // 这里放在绘制之后，拿到的 viewport 才是本帧真实尺寸。
+    if viewport_needs_load {
+        app.request_viewport_sample(map_viewport);
+    }
 }
 
 fn fit_all(tab: &mut WorldTab) {
@@ -1521,7 +1689,7 @@ fn fit_all(tab: &mut WorldTab) {
     //   按全部区块的外接矩形算，视野会被那 6% 撑大十倍，
     //   主体只能占画布左边一小块 —— 用户点「全图」想看的是主体。
     //
-    //   改用"最大连通片区"的包围盒：主体铺满画布，远处的零散点
+    //   改用i18n::t("最大连通片区")的包围盒：主体铺满画布，远处的零散点
     //   落在视野外（想看的话拖过去，视口加载会补上）。
     //   没有片区信息时退回全部区块的外接矩形。
     let (min_x, max_x, min_z, max_z) = {
@@ -1531,12 +1699,7 @@ fn fit_all(tab: &mut WorldTab) {
         }
 
         // 优先用最大片区
-        if let Some(best) = tab
-            .view()
-            .regions
-            .iter()
-            .max_by_key(|r| r.chunk_count)
-        {
+        if let Some(best) = tab.view().regions.iter().max_by_key(|r| r.chunk_count) {
             let (bx0, bz0, bx1, bz1) = best.bounds;
             // 片区可能只覆盖主体的一部分，稍微外扩一点更自然
             (bx0, bx1, bz0, bz1)
@@ -1558,14 +1721,11 @@ fn fit_all(tab: &mut WorldTab) {
     //     1. 画布不是正方形，横向 1200、纵向 800，用同一个边长必然有
     //        一边溢出（实测全图后左侧内容被切掉）；
     //     2. 硬编码 1500 与真实宽度差 300，缩放偏小约 25%，
-    //        叠加起来就会"以为缩到全图了，其实只看得到一角"。
+    //        叠加起来就会i18n::t("以为缩到全图了，其实只看得到一角")。
     //
     //   这里按实际地图区尺寸算。取不到真实尺寸时退回 1200×800（窗口
     //   默认大小下的地图区），误差可接受。
-    let (canvas_w, canvas_h) = tab
-        .view()
-        .canvas_size
-        .unwrap_or((1200.0, 800.0));
+    let (canvas_w, canvas_h) = tab.view().canvas_size.unwrap_or((1200.0, 800.0));
 
     let span_x = ((max_x - min_x + 1) as f32 * 16.0).max(32.0);
     let span_z = ((max_z - min_z + 1) as f32 * 16.0).max(32.0);
@@ -1621,7 +1781,7 @@ pub fn status_bar(app: &mut App, ctx: &egui::Context) {
                     let busy = app.jobs.labels();
                     if busy.is_empty() {
                         ui.label(
-                            RichText::new("空闲")
+                            RichText::new(i18n::t("空闲"))
                                 .size(12.0)
                                 .color(theme::TEXT_DIM),
                         );
@@ -1632,10 +1792,10 @@ pub fn status_bar(app: &mut App, ctx: &egui::Context) {
                             } else {
                                 0.0
                             };
-                            // 进度条上要能看出"做到哪了"：
-                            //   - 有阶段性 message（如 "主世界 1234/5678"）就优先显示它
+                            // 进度条上要能看出i18n::t("做到哪了")：
+                            //   - 有阶段性 message（如 i18n::t("主世界 1234/5678")）就优先显示它
                             //   - 再补上百分比
-                            //   以前只显示任务名，"导出全图 HTML" 挂了十几分钟
+                            //   以前只显示任务名，i18n::t("导出全图 HTML") 挂了十几分钟
                             //   却看不出到底在动还是卡死了。
                             let text = if p.message.is_empty() {
                                 format!("{label}")
@@ -1644,11 +1804,7 @@ pub fn status_bar(app: &mut App, ctx: &egui::Context) {
                             } else {
                                 p.message.clone()
                             };
-                            ui.add(
-                                egui::ProgressBar::new(frac)
-                                    .desired_width(220.0)
-                                    .text(text),
-                            );
+                            ui.add(egui::ProgressBar::new(frac).desired_width(220.0).text(text));
                         }
                     }
                 });
@@ -1666,7 +1822,7 @@ fn lookup_hover(app: &mut App, info: &crate::HoverInfo) -> Option<crate::HoverIn
     let (cx, cz) = (info.chunk_x, info.chunk_z);
 
     // 方块名与高度：按需从磁盘读这一个区块。
-    // 缩略图里不再保留 256 列原始数据（那是"卸载区块数据"的关键），
+    // 缩略图里不再保留 256 列原始数据（那是i18n::t("卸载区块数据")的关键），
     // 所以这里查一次、缓存一次，鼠标在同一区块里移动不会重复读盘。
     let tab = app.tab_mut()?;
     let hit = tab.column_on_demand(cx, cz, lx, lz);
@@ -1674,15 +1830,20 @@ fn lookup_hover(app: &mut App, info: &crate::HoverInfo) -> Option<crate::HoverIn
 
     let (block, block_y) = match hit {
         Some((b, by)) => (Some(b), by),
-        None => (None, match mode {
-            mcworld_core::chunk::SliceMode::Fixed(v) => v,
-            mcworld_core::chunk::SliceMode::Surface => 64,
-        }),
+        None => (
+            None,
+            match mode {
+                mcworld_core::chunk::SliceMode::Fixed(v) => v,
+                mcworld_core::chunk::SliceMode::Surface => 64,
+            },
+        ),
     };
 
     // 群系
     let mut cache = mcworld_core::world::RegionCache::new(2);
-    let biome = tab.world.biome_at(&dim, info.x, block_y, info.z, &mut cache);
+    let biome = tab
+        .world
+        .biome_at(&dim, info.x, block_y, info.z, &mut cache);
 
     Some(crate::HoverInfo {
         x: info.x,
@@ -1700,7 +1861,7 @@ fn lookup_hover(app: &mut App, info: &crate::HoverInfo) -> Option<crate::HoverIn
 fn about_window(app: &mut App, ctx: &egui::Context) {
     let mut open = app.show_about;
 
-    egui::Window::new("关于")
+    egui::Window::new(i18n::t("关于"))
         .open(&mut open)
         .collapsible(false)
         .resizable(false)
@@ -1712,7 +1873,7 @@ fn about_window(app: &mut App, ctx: &egui::Context) {
             // 标题行
             ui.horizontal(|ui| {
                 ui.label(
-                    RichText::new("Minecraft 存档管理器")
+                    RichText::new(i18n::t("Minecraft 存档管理器"))
                         .size(17.0)
                         .strong()
                         .color(theme::TEXT),
@@ -1724,7 +1885,7 @@ fn about_window(app: &mut App, ctx: &egui::Context) {
                 );
             });
             ui.label(
-                RichText::new("正式版")
+                RichText::new(i18n::t("正式版"))
                     .size(11.0)
                     .color(theme::TEXT_DIM),
             );
@@ -1736,12 +1897,16 @@ fn about_window(app: &mut App, ctx: &egui::Context) {
             // 作者
             ui.horizontal(|ui| {
                 ui.label(
-                    RichText::new("作者")
+                    RichText::new(i18n::t("作者"))
                         .size(12.0)
                         .color(theme::TEXT_DIM),
                 );
                 ui.add_space(6.0);
-                ui.label(RichText::new("黑山大叔").size(13.0).color(theme::TEXT));
+                ui.label(
+                    RichText::new(i18n::t("黑山大叔"))
+                        .size(13.0)
+                        .color(theme::TEXT),
+                );
             });
 
             ui.add_space(6.0);
@@ -1749,7 +1914,7 @@ fn about_window(app: &mut App, ctx: &egui::Context) {
             // 主页（可点击）
             ui.horizontal(|ui| {
                 ui.label(
-                    RichText::new("主页")
+                    RichText::new(i18n::t("主页"))
                         .size(12.0)
                         .color(theme::TEXT_DIM),
                 );
@@ -1766,11 +1931,7 @@ fn about_window(app: &mut App, ctx: &egui::Context) {
 
             // GitHub（可点击）
             ui.horizontal(|ui| {
-                ui.label(
-                    RichText::new("GitHub")
-                        .size(12.0)
-                        .color(theme::TEXT_DIM),
-                );
+                ui.label(RichText::new("GitHub").size(12.0).color(theme::TEXT_DIM));
                 ui.add_space(6.0);
                 ui.hyperlink_to(
                     RichText::new("github.com/heiheids")
@@ -1785,17 +1946,17 @@ fn about_window(app: &mut App, ctx: &egui::Context) {
             ui.add_space(8.0);
 
             ui.horizontal(|ui| {
-                if ui.button("打开主页").clicked() {
+                if ui.button(i18n::t("打开主页")).clicked() {
                     // egui 的 open_url 在 eframe 下会交给系统浏览器
                     ctx.open_url(egui::OpenUrl::new_tab(
                         "https://space.bilibili.com/19428259",
                     ));
                 }
-                if ui.button("打开 GitHub").clicked() {
+                if ui.button(i18n::t("打开 GitHub")).clicked() {
                     ctx.open_url(egui::OpenUrl::new_tab("https://github.com/heiheids"));
                 }
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    if ui.button("关闭").clicked() {
+                    if ui.button(i18n::t("关闭")).clicked() {
                         app.show_about = false;
                     }
                 });
@@ -1857,13 +2018,18 @@ pub fn windows(app: &mut App, ctx: &egui::Context) {
                     .collect();
                 let mut lines = ranges.join("\n");
                 if targets.len() > 6 {
-                    lines.push_str(&format!("\n… 还有 {} 处", targets.len() - 6));
+                    lines.push_str(&tr!("\n… 还有 {} 处", targets.len() - 6));
                 }
                 (
-                    "确认删除区块".to_string(),
-                    format!(
-                        "将删除 {dim} 的 {count} 个区块，共 {} 处选区。\n范围：\n{lines}\n\n区块内的方块、方块实体、实体与 POI 都会一并清除。\n\n操作前会自动备份，之后可用工具栏的「撤销」还原。",
-                        targets.len()
+                    i18n::t("确认删除区块").to_string(),
+                    i18n::tf(
+                        "将删除 {dim} 的 {count} 个区块，共 {selections} 处选区。\n范围：\n{lines}\n\n区块内的方块、方块实体、实体与 POI 都会一并清除。\n\n操作前会自动备份，之后可用工具栏的「撤销」还原。",
+                        &[
+                            ("dim", dim.clone()),
+                            ("count", count.to_string()),
+                            ("selections", targets.len().to_string()),
+                            ("lines", lines.clone()),
+                        ],
                     ),
                 )
             }
@@ -1871,13 +2037,13 @@ pub fn windows(app: &mut App, ctx: &egui::Context) {
                 let mut lines = String::new();
                 for (i, (cx, cz, gx, gz)) in blocked.iter().enumerate() {
                     if i >= 10 {
-                        lines.push_str(&format!("\n… 还有 {} 个", blocked.len() - 10));
+                        lines.push_str(&tr!("\n… 还有 {} 个", blocked.len() - 10));
                         break;
                     }
-                    lines.push_str(&format!("\n  区块 ({cx}, {cz})   折跃门 @ ({gx}, {gz})"));
+                    lines.push_str(&i18n::tf("\n  区块 ({cx}, {cz})   折跃门 @ ({gx}, {gz})", &[("cx", cx.to_string()), ("cz", cz.to_string()), ("gx", gx.to_string()), ("gz", gz.to_string())]));
                 }
                 (
-                    "这些区块含末地折跃门".to_string(),
+                    i18n::t("这些区块含末地折跃门").to_string(),
                     format!(
                         "检测到 {n} 个区块含末地折跃门（minecraft:end_gateway）。\n\n\
                          折跃门的数据就存在区块里，删除区块会连门一起删掉，\n\
@@ -1891,8 +2057,8 @@ pub fn windows(app: &mut App, ctx: &egui::Context) {
                 )
             }
             ConfirmAction::DeleteEntities { count, dim } => (
-                "确认删除实体".to_string(),
-                format!("将从 {dim} 删除 {count} 个匹配的实体。\n\n操作前会自动备份。"),
+                i18n::t("确认删除实体").to_string(),
+                i18n::tf("将从 {dim} 删除 {count} 个匹配的实体。\n\n操作前会自动备份。", &[("dim", dim.to_string()), ("count", count.to_string())]),
             ),
             ConfirmAction::DeleteChunkEntities {
                 chunk_x,
@@ -1900,19 +2066,17 @@ pub fn windows(app: &mut App, ctx: &egui::Context) {
                 count,
                 dim,
             } => (
-                "确认删除区块内实体".to_string(),
-                format!(
-                    "将删除 {dim} 区块 ({chunk_x}, {chunk_z}) 内的 {count} 个实体。\n\
-                     该区块的方块与地形不受影响。\n\n操作前会自动备份。"
-                ),
+                i18n::t("确认删除区块内实体").to_string(),
+                i18n::tf("将删除 {dim} 区块 ({chunk_x}, {chunk_z}) 内的 {count} 个实体。\n\
+                     该区块的方块与地形不受影响。\n\n操作前会自动备份。", &[("dim", dim.to_string()), ("chunk_x", chunk_x.to_string()), ("chunk_z", chunk_z.to_string()), ("count", count.to_string())]),
             ),
             ConfirmAction::PasteChunks { count, dim, .. } => (
-                "确认粘贴".to_string(),
-                format!("将把剪贴板中的 {count} 个区块粘贴到 {dim}，覆盖原有区块。\n\n操作前会自动备份。"),
+                i18n::t("确认粘贴").to_string(),
+                i18n::tf("将把剪贴板中的 {count} 个区块粘贴到 {dim}，覆盖原有区块。\n\n操作前会自动备份。", &[("count", count.to_string()), ("dim", dim.to_string())]),
             ),
             ConfirmAction::SaveLevel => (
-                "确认保存 level.dat".to_string(),
-                "将把左侧表单的修改写入 level.dat。\n原文件会先备份为 level.dat_old。".to_string(),
+                i18n::t("确认保存 level.dat").to_string(),
+                i18n::t("将把左侧表单的修改写入 level.dat。\n原文件会先备份为 level.dat_old。").to_string(),
             ),
         };
 
@@ -1924,13 +2088,13 @@ pub fn windows(app: &mut App, ctx: &egui::Context) {
                 ui.set_min_width(360.0);
                 ui.label(desc);
                 ui.add_space(12.0);
-                let is_blocked =
-                    matches!(&action, ConfirmAction::DeleteChunksBlocked { .. });
+                let is_blocked = matches!(&action, ConfirmAction::DeleteChunksBlocked { .. });
                 ui.horizontal(|ui| {
                     if ui
-                        .add(egui::Button::new(
-                            RichText::new("取消").color(theme::TEXT),
-                        ).fill(theme::FIELD))
+                        .add(
+                            egui::Button::new(RichText::new(i18n::t("取消")).color(theme::TEXT))
+                                .fill(theme::FIELD),
+                        )
                         .clicked()
                     {
                         cancelled = true;
@@ -1939,27 +2103,39 @@ pub fn windows(app: &mut App, ctx: &egui::Context) {
                         if is_blocked {
                             // 强制删除：连含折跃门的区块一起删
                             if ui
-                                .add(egui::Button::new(
-                                    RichText::new("强制全部删除").color(Color32::WHITE),
-                                ).fill(theme::DANGER))
-                                .on_hover_text("连含末地折跃门的区块一起删除，折跃门将永久消失")
+                                .add(
+                                    egui::Button::new(
+                                        RichText::new(i18n::t("强制全部删除"))
+                                            .color(Color32::WHITE),
+                                    )
+                                    .fill(theme::DANGER),
+                                )
+                                .on_hover_text(i18n::t(
+                                    "连含末地折跃门的区块一起删除，折跃门将永久消失",
+                                ))
                                 .clicked()
                             {
                                 force = true;
                             }
                             if ui
-                                .add(egui::Button::new(
-                                    RichText::new("跳过并删除").color(Color32::WHITE),
-                                ).fill(theme::ACCENT))
-                                .on_hover_text("保留含折跃门的区块，只删除其余区块")
+                                .add(
+                                    egui::Button::new(
+                                        RichText::new(i18n::t("跳过并删除")).color(Color32::WHITE),
+                                    )
+                                    .fill(theme::ACCENT),
+                                )
+                                .on_hover_text(i18n::t("保留含折跃门的区块，只删除其余区块"))
                                 .clicked()
                             {
                                 confirmed = true;
                             }
                         } else if ui
-                            .add(egui::Button::new(
-                                RichText::new("确认执行").color(Color32::WHITE),
-                            ).fill(theme::DANGER))
+                            .add(
+                                egui::Button::new(
+                                    RichText::new(i18n::t("确认执行")).color(Color32::WHITE),
+                                )
+                                .fill(theme::DANGER),
+                            )
                             .clicked()
                         {
                             confirmed = true;
@@ -1986,7 +2162,10 @@ pub fn windows(app: &mut App, ctx: &egui::Context) {
 fn force_all(action: ConfirmAction) -> ConfirmAction {
     match action {
         ConfirmAction::DeleteChunksBlocked {
-            targets, count, dim, ..
+            targets,
+            count,
+            dim,
+            ..
         } => ConfirmAction::DeleteChunks {
             count,
             dim,
@@ -2000,8 +2179,10 @@ fn force_all(action: ConfirmAction) -> ConfirmAction {
 fn execute_confirmed(app: &mut App, action: ConfirmAction) {
     match action {
         ConfirmAction::SaveLevel => {
-            let Some(tab) = app.tabs.get_mut(app.active) else { return };
-            let label = format!("修改 level.dat（{}）", tab.edit_name);
+            let Some(tab) = app.tabs.get_mut(app.active) else {
+                return;
+            };
+            let label = tr!("修改 level.dat（{}）", tab.edit_name);
             match save_level(tab) {
                 Ok((msg, backup_dir)) => {
                     app.last_backup = Some(mcworld_core::safety::LastBackup {
@@ -2010,10 +2191,18 @@ fn execute_confirmed(app: &mut App, action: ConfirmAction) {
                     });
                     app.set_status(msg, StatusKind::Success);
                 }
-                Err(e) => app.set_status(format!("保存失败: {e}"), StatusKind::Error),
+                Err(e) => app.set_status(
+                    i18n::tf("保存失败: {e}", &[("e", e.to_string())]),
+                    StatusKind::Error,
+                ),
             }
         }
-        ConfirmAction::DeleteChunks { count, targets, force, .. } => {
+        ConfirmAction::DeleteChunks {
+            count,
+            targets,
+            force,
+            ..
+        } => {
             // 用确认框弹出时的快照坐标（可能有多处），不再依赖当前选区
             let mut chunks = Vec::new();
             for (x0, z0, x1, z1) in &targets {
@@ -2023,7 +2212,7 @@ fn execute_confirmed(app: &mut App, action: ConfirmAction) {
                     }
                 }
             }
-            // 多个选区可能有重叠，去重后才能得到正确的"实际删除数"
+            // 多个选区可能有重叠，去重后才能得到正确的i18n::t("实际删除数")
             chunks.sort_unstable();
             chunks.dedup();
 
@@ -2039,14 +2228,14 @@ fn execute_confirmed(app: &mut App, action: ConfirmAction) {
             // 否则后面写 `app.pending_confirm` / `app.jobs` 会冲突。
             let prepared = {
                 let Some(tab) = app.tab() else { return };
-                let Some(dim) = tab.dim().cloned() else { return };
+                let Some(dim) = tab.dim().cloned() else {
+                    return;
+                };
                 let root = tab.path.clone();
 
                 let mut blocked: Vec<(i32, i32, i32, i32)> = Vec::new();
                 if !force && dim.id.contains("the_end") {
-                    if let Ok(list) =
-                        tab.world.find_block_entities(&dim, &chunks, "end_gateway")
-                    {
+                    if let Ok(list) = tab.world.find_block_entities(&dim, &chunks, "end_gateway") {
                         for b in &list {
                             blocked.push((b.chunk.0, b.chunk.1, b.pos.0, b.pos.2));
                         }
@@ -2072,7 +2261,7 @@ fn execute_confirmed(app: &mut App, action: ConfirmAction) {
                     blocked,
                     targets,
                     count,
-                    dim: dim.display.clone(),
+                    dim: i18n::tr_str(&i18n::tr_str(&dim.display)),
                 });
                 return;
             }
@@ -2081,11 +2270,17 @@ fn execute_confirmed(app: &mut App, action: ConfirmAction) {
             app.jobs.spawn_delete_chunks(root, dim, chunks, true, true);
             if n_sel > 1 {
                 app.set_status(
-                    format!("正在删除 {n_sel} 处选区的 {count} 个区块…"),
+                    i18n::tf(
+                        "正在删除 {n_sel} 处选区的 {count} 个区块…",
+                        &[("n_sel", n_sel.to_string()), ("count", count.to_string())],
+                    ),
                     StatusKind::Info,
                 );
             } else {
-                app.set_status(format!("正在删除 {count} 个区块…"), StatusKind::Info);
+                app.set_status(
+                    i18n::tf("正在删除 {count} 个区块…", &[("count", count.to_string())]),
+                    StatusKind::Info,
+                );
             }
         }
 
@@ -2093,7 +2288,7 @@ fn execute_confirmed(app: &mut App, action: ConfirmAction) {
             // 用户选择「跳过并删除」：只删不含折跃门的区块
             if safe.is_empty() {
                 app.set_status(
-                    "这些区块全都含末地折跃门，没有可删除的部分",
+                    i18n::t("这些区块全都含末地折跃门，没有可删除的部分"),
                     StatusKind::Info,
                 );
                 return;
@@ -2106,7 +2301,10 @@ fn execute_confirmed(app: &mut App, action: ConfirmAction) {
             let n = safe.len();
             app.jobs.spawn_delete_chunks(root, d, safe, true, true);
             app.set_status(
-                format!("正在删除 {n} 个区块（已跳过含末地折跃门的区块）"),
+                i18n::tf(
+                    "正在删除 {n} 个区块（已跳过含末地折跃门的区块）",
+                    &[("n", n.to_string())],
+                ),
                 StatusKind::Info,
             );
             let _ = dim;
@@ -2114,11 +2312,20 @@ fn execute_confirmed(app: &mut App, action: ConfirmAction) {
         ConfirmAction::DeleteEntities { count, .. } => {
             let Some(tab) = app.tab() else { return };
             let filter = build_filter(tab);
-            let Some(dim) = tab.dim().cloned() else { return };
+            let Some(dim) = tab.dim().cloned() else {
+                return;
+            };
             let root = tab.path.clone();
-            app.jobs
-                .spawn_delete_entities(root, dim, filter, format!("删除 {count} 个实体"));
-            app.set_status(format!("正在删除 {count} 个实体…"), StatusKind::Info);
+            app.jobs.spawn_delete_entities(
+                root,
+                dim,
+                filter,
+                i18n::tf("删除 {count} 个实体", &[("count", count.to_string())]),
+            );
+            app.set_status(
+                i18n::tf("正在删除 {count} 个实体…", &[("count", count.to_string())]),
+                StatusKind::Info,
+            );
         }
         ConfirmAction::DeleteChunkEntities {
             chunk_x,
@@ -2130,32 +2337,54 @@ fn execute_confirmed(app: &mut App, action: ConfirmAction) {
             // 只针对这一个区块，且不限类型
             let mut filter = mcworld_core::edit::EntityFilter::default();
             filter.chunks.insert((chunk_x, chunk_z));
-            let Some(dim) = tab.dim().cloned() else { return };
+            let Some(dim) = tab.dim().cloned() else {
+                return;
+            };
             let root = tab.path.clone();
             app.jobs.spawn_delete_entities(
                 root,
                 dim,
                 filter,
-                format!("删除区块 ({chunk_x},{chunk_z}) 的实体"),
+                i18n::tf(
+                    "删除区块 ({chunk_x},{chunk_z}) 的实体",
+                    &[
+                        ("chunk_x", chunk_x.to_string()),
+                        ("chunk_z", chunk_z.to_string()),
+                    ],
+                ),
             );
             app.set_status(
-                format!("正在删除区块 ({chunk_x}, {chunk_z}) 的 {count} 个实体…"),
+                i18n::tf(
+                    "正在删除区块 ({chunk_x}, {chunk_z}) 的 {count} 个实体…",
+                    &[
+                        ("chunk_x", chunk_x.to_string()),
+                        ("chunk_z", chunk_z.to_string()),
+                        ("count", count.to_string()),
+                    ],
+                ),
                 StatusKind::Info,
             );
         }
         ConfirmAction::PasteChunks { count, target, .. } => {
             let Some(tab) = app.tab() else { return };
-            let Some(cb) = app.clipboard.clone() else { return };
+            let Some(cb) = app.clipboard.clone() else {
+                return;
+            };
             // 目标位置由粘贴定位模式的光标位置决定
             let (x0, z0) = target;
-            let Some(dim) = tab.dim().cloned() else { return };
+            let Some(dim) = tab.dim().cloned() else {
+                return;
+            };
             let root = tab.path.clone();
             match crate::export::paste(&root, &dim, &cb, x0, z0) {
                 Ok(msg) => {
                     app.set_status(msg, StatusKind::Success);
                     app.refresh_current();
                 }
-                Err(e) => app.set_status(format!("粘贴失败: {e}"), StatusKind::Error),
+                Err(e) => app.set_status(
+                    i18n::tf("粘贴失败: {e}", &[("e", e.to_string())]),
+                    StatusKind::Error,
+                ),
             }
             let _ = count;
         }
@@ -2169,10 +2398,20 @@ pub fn build_filter(tab: &WorldTab) -> mcworld_core::edit::EntityFilter {
         f.center = Some(c);
         f.radius = tab.filter_radius;
     }
-    for t in tab.filter_types.split(',').map(|s| s.trim()).filter(|s| !s.is_empty()) {
+    for t in tab
+        .filter_types
+        .split(',')
+        .map(|s| s.trim())
+        .filter(|s| !s.is_empty())
+    {
         f.include_types.insert(mcworld_core::edit::normalize_id(t));
     }
-    for t in tab.filter_exclude.split(',').map(|s| s.trim()).filter(|s| !s.is_empty()) {
+    for t in tab
+        .filter_exclude
+        .split(',')
+        .map(|s| s.trim())
+        .filter(|s| !s.is_empty())
+    {
         f.exclude_types.insert(mcworld_core::edit::normalize_id(t));
     }
     f
@@ -2208,17 +2447,17 @@ pub fn count_matches(tab: &WorldTab, f: &mcworld_core::edit::EntityFilter) -> us
 
 fn entity_window(app: &mut App, ctx: &egui::Context) {
     let mut open = app.show_entities;
-    egui::Window::new("实体管理")
+    egui::Window::new(i18n::t("实体管理"))
         .open(&mut open)
         .default_size(Vec2::new(620.0, 520.0))
         .show(ctx, |ui| {
             let Some(tab) = app.tabs.get_mut(app.active) else {
-                ui.label("请先打开存档");
+                ui.label(i18n::t("请先打开存档"));
                 return;
             };
 
             ui.horizontal(|ui| {
-                ui.label("中心坐标");
+                ui.label(i18n::t("中心坐标"));
                 let mut cx = tab.filter_center.map(|c| c.0).unwrap_or(0.0);
                 let mut cy = tab.filter_center.map(|c| c.1).unwrap_or(64.0);
                 let mut cz = tab.filter_center.map(|c| c.2).unwrap_or(0.0);
@@ -2231,21 +2470,25 @@ fn entity_window(app: &mut App, ctx: &egui::Context) {
             });
 
             ui.horizontal(|ui| {
-                ui.label("半径");
-                ui.add(egui::DragValue::new(&mut tab.filter_radius).speed(1.0).range(1.0..=1000.0));
-                ui.label("（在地图上点一下即可设定中心）");
+                ui.label(i18n::t("半径"));
+                ui.add(
+                    egui::DragValue::new(&mut tab.filter_radius)
+                        .speed(1.0)
+                        .range(1.0..=1000.0),
+                );
+                ui.label(i18n::t("（在地图上点一下即可设定中心）"));
             });
 
             ui.horizontal(|ui| {
-                ui.label("包含类型");
+                ui.label(i18n::t("包含类型"));
                 ui.add(
                     egui::TextEdit::singleline(&mut tab.filter_types)
-                        .hint_text("item, zombie（逗号分隔，留空=全部）")
+                        .hint_text(i18n::t("item, zombie（逗号分隔，留空=全部）"))
                         .desired_width(280.0),
                 );
             });
             ui.horizontal(|ui| {
-                ui.label("排除类型");
+                ui.label(i18n::t("排除类型"));
                 ui.add(
                     egui::TextEdit::singleline(&mut tab.filter_exclude)
                         .hint_text("villager, armor_stand")
@@ -2262,17 +2505,31 @@ fn entity_window(app: &mut App, ctx: &egui::Context) {
 
             ui.horizontal(|ui| {
                 ui.label(
-                    RichText::new(format!("命中 {matched} 个实体"))
-                        .size(14.0)
-                        .color(if matched > 0 { theme::DANGER } else { theme::TEXT_DIM }),
+                    RichText::new(i18n::tf(
+                        "命中 {matched} 个实体",
+                        &[("matched", matched.to_string())],
+                    ))
+                    .size(14.0)
+                    .color(if matched > 0 {
+                        theme::DANGER
+                    } else {
+                        theme::TEXT_DIM
+                    }),
                 );
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     let enabled = matched > 0;
                     ui.add_enabled_ui(enabled, |ui| {
                         if ui
-                            .add(egui::Button::new(
-                                RichText::new(format!("删除这 {matched} 个")).color(Color32::WHITE),
-                            ).fill(theme::DANGER))
+                            .add(
+                                egui::Button::new(
+                                    RichText::new(i18n::tf(
+                                        "删除这 {matched} 个",
+                                        &[("matched", matched.to_string())],
+                                    ))
+                                    .color(Color32::WHITE),
+                                )
+                                .fill(theme::DANGER),
+                            )
                             .clicked()
                         {
                             let dim = tab.dim().map(|d| d.display.clone()).unwrap_or_default();
@@ -2286,7 +2543,7 @@ fn entity_window(app: &mut App, ctx: &egui::Context) {
             });
 
             ui.add_space(6.0);
-            ui.label(theme::section_title("快速清理"));
+            ui.label(theme::section_title(i18n::t("快速清理")));
             ui.horizontal_wrapped(|ui| {
                 for preset in mcworld_core::edit::ALL_PRESETS {
                     let f = preset.to_filter();
@@ -2298,10 +2555,7 @@ fn entity_window(app: &mut App, ctx: &egui::Context) {
                         .clicked()
                     {
                         let dim = tab.dim().map(|d| d.display.clone()).unwrap_or_default();
-                        app.pending_confirm = Some(ConfirmAction::DeleteEntities {
-                            count: n,
-                            dim,
-                        });
+                        app.pending_confirm = Some(ConfirmAction::DeleteEntities { count: n, dim });
                         // 用预设覆盖筛选条件
                         tab.filter_types = preset
                             .to_filter()
@@ -2327,7 +2581,7 @@ fn entity_window(app: &mut App, ctx: &egui::Context) {
             ui.add_space(6.0);
 
             // 类型统计表
-            ui.label(theme::section_title("当前维度实体类型分布"));
+            ui.label(theme::section_title(i18n::t("当前维度实体类型分布")));
             let mut counts: std::collections::HashMap<&str, usize> = Default::default();
             for e in tab.entities_of_current() {
                 *counts.entry(e.short_type()).or_default() += 1;
@@ -2335,18 +2589,20 @@ fn entity_window(app: &mut App, ctx: &egui::Context) {
             let mut list: Vec<_> = counts.into_iter().collect();
             list.sort_by(|a, b| b.1.cmp(&a.1));
 
-            egui::ScrollArea::vertical().max_height(220.0).show(ui, |ui| {
-                egui::Grid::new("entity_types")
-                    .num_columns(2)
-                    .spacing([24.0, 4.0])
-                    .show(ui, |ui| {
-                        for (ty, n) in list.iter().take(40) {
-                            ui.label(ty.to_string());
-                            ui.label(RichText::new(n.to_string()).color(theme::TEXT_DIM));
-                            ui.end_row();
-                        }
-                    });
-            });
+            egui::ScrollArea::vertical()
+                .max_height(220.0)
+                .show(ui, |ui| {
+                    egui::Grid::new("entity_types")
+                        .num_columns(2)
+                        .spacing([24.0, 4.0])
+                        .show(ui, |ui| {
+                            for (ty, n) in list.iter().take(40) {
+                                ui.label(ty.to_string());
+                                ui.label(RichText::new(n.to_string()).color(theme::TEXT_DIM));
+                                ui.end_row();
+                            }
+                        });
+                });
         });
     app.show_entities = open;
 }
@@ -2359,17 +2615,17 @@ fn chunk_window(app: &mut App, ctx: &egui::Context) {
     let sort_mode_in = app.chunk_sort;
     let mut sort_mode_out: Option<crate::ChunkSort> = None;
 
-    egui::Window::new("区块列表")
+    egui::Window::new(i18n::t("区块列表"))
         .open(&mut open)
         .default_size(Vec2::new(880.0, 520.0))
         .show(ctx, |ui| {
             let Some(tab) = app.tabs.get(app.active) else {
-                ui.label("请先打开存档");
+                ui.label(i18n::t("请先打开存档"));
                 return;
             };
             let chunks = tab.chunks_of_current();
             if chunks.is_empty() {
-                ui.label("尚未扫描完成…");
+                ui.label(i18n::t("尚未扫描完成…"));
                 return;
             }
 
@@ -2379,27 +2635,37 @@ fn chunk_window(app: &mut App, ctx: &egui::Context) {
             let total_nbt: usize = chunks.iter().map(|c| c.nbt_bytes).sum();
             let total_ents = tab.entities_of_current().len();
             ui.horizontal(|ui| {
-                ui.label(format!("共 {} 个区块", chunks.len()));
-                ui.label(RichText::new(format!("完整 {full}")).color(Color32::from_rgb(0x4A, 0x7A, 0x3C)));
-                ui.label(RichText::new(format!("未生成 {proto}")).color(theme::TEXT_DIM));
-                ui.label(format!("实体 {total_ents}"));
-                ui.label(format!("解压后 {:.1} MiB", total_nbt as f64 / 1048576.0));
+                ui.label(tr!("共 {} 个区块", chunks.len()));
+                ui.label(
+                    RichText::new(i18n::tf("完整 {full}", &[("full", full.to_string())]))
+                        .color(Color32::from_rgb(0x4A, 0x7A, 0x3C)),
+                );
+                ui.label(
+                    RichText::new(i18n::tf("未生成 {proto}", &[("proto", proto.to_string())]))
+                        .color(theme::TEXT_DIM),
+                );
+                ui.label(i18n::tf(
+                    "实体 {total_ents}",
+                    &[("total_ents", total_ents.to_string())],
+                ));
+                ui.label(tr!("解压后 {:.1} MiB", total_nbt as f64 / 1048576.0));
             });
             ui.separator();
 
             // ---- 排序控制 ----
             let mut sort_mode = sort_mode_in;
             ui.horizontal(|ui| {
-                ui.label(RichText::new("排序").size(12.0).color(theme::TEXT_DIM));
+                ui.label(
+                    RichText::new(i18n::t("排序"))
+                        .size(12.0)
+                        .color(theme::TEXT_DIM),
+                );
                 for (mode, name) in [
-                    (crate::ChunkSort::EntityCount, "实体数"),
-                    (crate::ChunkSort::Size, "体积"),
-                    (crate::ChunkSort::Coord, "坐标"),
+                    (crate::ChunkSort::EntityCount, i18n::t("实体数")),
+                    (crate::ChunkSort::Size, i18n::t("体积")),
+                    (crate::ChunkSort::Coord, i18n::t("坐标")),
                 ] {
-                    if ui
-                        .selectable_label(sort_mode == mode, name)
-                        .clicked()
-                    {
+                    if ui.selectable_label(sort_mode == mode, name).clicked() {
                         sort_mode = mode;
                     }
                 }
@@ -2433,12 +2699,12 @@ fn chunk_window(app: &mut App, ctx: &egui::Context) {
                     .striped(true)
                     .spacing([14.0, 4.0])
                     .show(ui, |ui| {
-                        ui.label(theme::section_title("区块"));
-                        ui.label(theme::section_title("状态"));
-                        ui.label(theme::section_title("体积"));
-                        ui.label(theme::section_title("实体分布"));
-                        ui.label(theme::section_title("驻留"));
-                        ui.label(theme::section_title("操作"));
+                        ui.label(theme::section_title(i18n::t("区块")));
+                        ui.label(theme::section_title(i18n::t("状态")));
+                        ui.label(theme::section_title(i18n::t("体积")));
+                        ui.label(theme::section_title(i18n::t("实体分布")));
+                        ui.label(theme::section_title(i18n::t("驻留")));
+                        ui.label(theme::section_title(i18n::t("操作")));
                         ui.end_row();
 
                         for c in sorted.iter().take(500) {
@@ -2452,7 +2718,7 @@ fn chunk_window(app: &mut App, ctx: &egui::Context) {
                                     .fill(Color32::TRANSPARENT)
                                     .stroke(egui::Stroke::NONE),
                                 )
-                                .on_hover_text("点击在地图上定位到该区块")
+                                .on_hover_text(i18n::t("点击在地图上定位到该区块"))
                                 .clicked()
                             {
                                 goto_chunk = Some((c.x, c.z));
@@ -2463,50 +2729,50 @@ fn chunk_window(app: &mut App, ctx: &egui::Context) {
 
                             // 实体类型分布
                             let types = tab.view().chunk_entity_types.get(&(c.x, c.z));
-                            let ent_total: usize = types
-                                .map(|v| v.iter().map(|(_, n)| n).sum())
-                                .unwrap_or(0);
+                            let ent_total: usize =
+                                types.map(|v| v.iter().map(|(_, n)| n).sum()).unwrap_or(0);
 
                             if ent_total == 0 {
                                 ui.label(RichText::new("—").color(theme::TEXT_DIM));
                             } else {
-                                // 最多显示 3 种，其余折叠成 "+N 种"
+                                // 最多显示 3 种，其余折叠成 i18n::t("+N 种")
                                 let shown: Vec<String> = types
                                     .unwrap()
                                     .iter()
                                     .take(3)
-                                    .map(|(id, n)| {
-                                        format!("{}×{n}", crate::lang::entity(id))
-                                    })
+                                    .map(|(id, n)| format!("{}×{n}", crate::lang::entity(id)))
                                     .collect();
                                 let more = types.unwrap().len().saturating_sub(3);
                                 let text = if more > 0 {
-                                    format!("{} … +{more} 种", shown.join("  "))
+                                    i18n::tf(
+                                        "{shown} … +{more} 种",
+                                        &[("shown", shown.join("  ")), ("more", more.to_string())],
+                                    )
                                 } else {
                                     shown.join("  ")
                                 };
-                                ui.label(RichText::new(text).size(12.0))
-                                    .on_hover_text(
-                                        types
-                                            .unwrap()
-                                            .iter()
-                                            .map(|(id, n)| {
-                                                format!("{}: {n}", crate::lang::entity(id))
-                                            })
-                                            .collect::<Vec<_>>()
-                                            .join("\n"),
-                                    );
+                                ui.label(RichText::new(text).size(12.0)).on_hover_text(
+                                    types
+                                        .unwrap()
+                                        .iter()
+                                        .map(|(id, n)| format!("{}: {n}", crate::lang::entity(id)))
+                                        .collect::<Vec<_>>()
+                                        .join("\n"),
+                                );
                             }
 
-                            ui.label(format!("{:.1} 分", c.inhabited_time as f64 / 1200.0));
+                            ui.label(tr!("{:.1} 分", c.inhabited_time as f64 / 1200.0));
 
                             ui.add_enabled_ui(ent_total > 0, |ui| {
                                 if ui
                                     .add(
                                         egui::Button::new(
-                                            RichText::new(format!("删除 {ent_total} 个实体"))
-                                                .size(12.0)
-                                                .color(Color32::WHITE),
+                                            RichText::new(i18n::tf(
+                                                "删除 {ent_total} 个实体",
+                                                &[("ent_total", ent_total.to_string())],
+                                            ))
+                                            .size(12.0)
+                                            .color(Color32::WHITE),
                                         )
                                         .fill(crate::theme::DANGER),
                                     )
@@ -2533,7 +2799,13 @@ fn chunk_window(app: &mut App, ctx: &egui::Context) {
                 v.camera.scale = 4.0;
             }
         }
-        app.set_status(format!("已定位到区块 ({cx}, {cz})"), StatusKind::Info);
+        app.set_status(
+            i18n::tf(
+                "已定位到区块 ({cx}, {cz})",
+                &[("cx", cx.to_string()), ("cz", cz.to_string())],
+            ),
+            StatusKind::Info,
+        );
     }
     if let Some(((cx, cz), n)) = delete_req {
         let dim = app
@@ -2557,24 +2829,24 @@ fn regions_window(app: &mut App, ctx: &egui::Context) {
     let mut goto: Option<(f32, f32)> = None;
     let mut recompute = false;
 
-    egui::Window::new("已加载片区")
+    egui::Window::new(i18n::t("已加载片区"))
         .open(&mut open)
         .default_size(Vec2::new(560.0, 460.0))
         .show(ctx, |ui| {
             let Some(tab) = app.tabs.get(app.active) else {
-                ui.label("请先打开存档");
+                ui.label(i18n::t("请先打开存档"));
                 return;
             };
 
             if tab.chunks_of_current().is_empty() {
-                ui.label("尚未扫描完成…");
+                ui.label(i18n::t("尚未扫描完成…"));
                 return;
             }
 
             ui.horizontal(|ui| {
                 let total_chunks: usize = tab.view().regions.iter().map(|r| r.chunk_count).sum();
                 ui.label(
-                    RichText::new(format!(
+                    RichText::new(tr!(
                         "共 {} 个片区，{} 个已加载区块",
                         tab.view().regions.len(),
                         total_chunks
@@ -2582,7 +2854,7 @@ fn regions_window(app: &mut App, ctx: &egui::Context) {
                     .size(12.0)
                     .color(theme::TEXT_DIM),
                 );
-                if ui.small_button("重新计算").clicked() {
+                if ui.small_button(i18n::t("重新计算")).clicked() {
                     recompute = true;
                 }
             });
@@ -2594,10 +2866,10 @@ fn regions_window(app: &mut App, ctx: &egui::Context) {
                     .striped(true)
                     .spacing([14.0, 5.0])
                     .show(ui, |ui| {
-                        ui.label(theme::section_title("片区中心"));
-                        ui.label(theme::section_title("区块数"));
-                        ui.label(theme::section_title("范围"));
-                        ui.label(theme::section_title("实体"));
+                        ui.label(theme::section_title(i18n::t("片区中心")));
+                        ui.label(theme::section_title(i18n::t("区块数")));
+                        ui.label(theme::section_title(i18n::t("范围")));
+                        ui.label(theme::section_title(i18n::t("实体")));
                         ui.end_row();
 
                         for (i, r) in tab.view().regions.iter().enumerate() {
@@ -2607,13 +2879,11 @@ fn regions_window(app: &mut App, ctx: &egui::Context) {
                             // 点击坐标即跳转
                             if ui
                                 .add(
-                                    egui::Button::new(
-                                        RichText::new(label).color(theme::ACCENT),
-                                    )
-                                    .fill(Color32::TRANSPARENT)
-                                    .stroke(egui::Stroke::NONE),
+                                    egui::Button::new(RichText::new(label).color(theme::ACCENT))
+                                        .fill(Color32::TRANSPARENT)
+                                        .stroke(egui::Stroke::NONE),
                                 )
-                                .on_hover_text("点击跳转到该片区中心")
+                                .on_hover_text(i18n::t("点击跳转到该片区中心"))
                                 .clicked()
                             {
                                 goto = Some((bx as f32, bz as f32));
@@ -2623,13 +2893,15 @@ fn regions_window(app: &mut App, ctx: &egui::Context) {
 
                             let (sx, sz) = r.span();
                             ui.label(
-                                RichText::new(format!("{sx}×{sz} 区块"))
-                                    .color(theme::TEXT_DIM),
+                                RichText::new(i18n::tf(
+                                    "{sx}×{sz} 区块",
+                                    &[("sx", sx.to_string()), ("sz", sz.to_string())],
+                                ))
+                                .color(theme::TEXT_DIM),
                             );
 
                             ui.label(
-                                RichText::new(format!("{}", r.entity_count))
-                                    .color(theme::TEXT_DIM),
+                                RichText::new(format!("{}", r.entity_count)).color(theme::TEXT_DIM),
                             );
                             ui.end_row();
                         }
@@ -2651,7 +2923,7 @@ fn regions_window(app: &mut App, ctx: &egui::Context) {
             }
         }
         app.set_status(
-            format!("已跳转到区块中心 ({}, {})", x as i32, z as i32),
+            tr!("已跳转到区块中心 ({}, {})", x as i32, z as i32),
             StatusKind::Info,
         );
     }
@@ -2661,17 +2933,17 @@ fn regions_window(app: &mut App, ctx: &egui::Context) {
 
 fn gamerules_window(app: &mut App, ctx: &egui::Context) {
     let mut open = app.show_gamerules;
-    egui::Window::new("游戏规则")
+    egui::Window::new(i18n::t("游戏规则"))
         .open(&mut open)
         .default_size(Vec2::new(420.0, 520.0))
         .show(ctx, |ui| {
             let Some(tab) = app.tabs.get(app.active) else {
-                ui.label("请先打开存档");
+                ui.label(i18n::t("请先打开存档"));
                 return;
             };
             let rules = tab.world.game_rules();
             ui.label(
-                RichText::new(format!("共 {} 条（只读预览）", rules.len()))
+                RichText::new(tr!("共 {} 条（只读预览）", rules.len()))
                     .size(12.0)
                     .color(theme::TEXT_DIM),
             );
@@ -2699,20 +2971,25 @@ fn gamerules_window(app: &mut App, ctx: &egui::Context) {
 /// 与手动保存的唯一区别是**失败时不弹确认框、只提示状态**，
 /// 并且成功后会把备份记进 `last_backup` 以支持撤销。
 pub fn autosave_level(app: &mut App) {
-    let Some(tab) = app.tabs.get_mut(app.active) else { return };
+    let Some(tab) = app.tabs.get_mut(app.active) else {
+        return;
+    };
     if !tab.dirty_level {
         return;
     }
-    let label = format!("修改 level.dat（{}）", tab.edit_name);
+    let label = tr!("修改 level.dat（{}）", tab.edit_name);
     match save_level(tab) {
         Ok((_msg, backup_dir)) => {
             app.last_backup = Some(mcworld_core::safety::LastBackup {
                 dir: backup_dir,
                 label,
             });
-            app.set_status("已自动保存到 level.dat", StatusKind::Success);
+            app.set_status(i18n::t("已自动保存到 level.dat"), StatusKind::Success);
         }
-        Err(e) => app.set_status(format!("自动保存失败: {e}"), StatusKind::Error),
+        Err(e) => app.set_status(
+            i18n::tf("自动保存失败: {e}", &[("e", e.to_string())]),
+            StatusKind::Error,
+        ),
     }
 }
 
@@ -2721,7 +2998,7 @@ pub fn autosave_level(app: &mut App) {
 /// 会先备份原文件，返回备份目录供「撤销」使用。
 fn save_level(tab: &mut WorldTab) -> Result<(String, std::path::PathBuf), String> {
     if tab.world.is_locked() {
-        return Err("存档正被游戏占用（session.lock 被锁定），请先关闭游戏".into());
+        return Err(i18n::t("存档正被游戏占用（session.lock 被锁定），请先关闭游戏").into());
     }
 
     // 备份原文件
@@ -2729,19 +3006,26 @@ fn save_level(tab: &mut WorldTab) -> Result<(String, std::path::PathBuf), String
         &tab.path.join("..").join("backups"),
         &tab.world.level.level_name(),
     );
-    std::fs::create_dir_all(&backup_dir).map_err(|e| format!("创建备份目录失败: {e}"))?;
+    std::fs::create_dir_all(&backup_dir)
+        .map_err(|e| i18n::tf("创建备份目录失败: {e}", &[("e", e.to_string())]))?;
     let level_path = tab.path.join("level.dat");
     if level_path.exists() {
         std::fs::copy(&level_path, backup_dir.join("level.dat"))
-            .map_err(|e| format!("备份 level.dat 失败: {e}"))?;
+            .map_err(|e| i18n::tf("备份 level.dat 失败: {e}", &[("e", e.to_string())]))?;
     }
 
     let mut level = LevelDat::open(&tab.path).map_err(|e| e.to_string())?;
 
-    level.set("LevelName", mcworld_core::Tag::String(tab.edit_name.clone()));
+    level.set(
+        "LevelName",
+        mcworld_core::Tag::String(tab.edit_name.clone()),
+    );
     if let Ok(seed) = tab.edit_seed.trim().parse::<i64>() {
         if let Some(d) = level.data_mut() {
-            if let Some(wg) = d.get_mut("WorldGenSettings").and_then(|t| t.as_compound_mut()) {
+            if let Some(wg) = d
+                .get_mut("WorldGenSettings")
+                .and_then(|t| t.as_compound_mut())
+            {
                 wg.insert("seed".into(), mcworld_core::Tag::Long(seed));
             }
         }
@@ -2756,11 +3040,10 @@ fn save_level(tab: &mut WorldTab) -> Result<(String, std::path::PathBuf), String
     level.save().map_err(|e| e.to_string())?;
     tab.dirty_level = false;
     Ok((
-        "level.dat 已保存（可用「撤销」还原）".to_string(),
+        i18n::t("level.dat 已保存（可用「撤销」还原）").to_string(),
         backup_dir,
     ))
 }
-
 
 /// 「导出全图 HTML」对话框。
 ///
@@ -2787,7 +3070,7 @@ fn export_html_window(app: &mut App, ctx: &egui::Context) {
     let mut open = app.show_export_html;
     let mut start = false;
 
-    egui::Window::new("导出全图 HTML")
+    egui::Window::new(i18n::t("导出全图 HTML"))
         .collapsible(false)
         .resizable(false)
         .open(&mut open)
@@ -2795,15 +3078,17 @@ fn export_html_window(app: &mut App, ctx: &egui::Context) {
         .show(ctx, |ui| {
             ui.set_min_width(420.0);
 
-            ui.label("把世界渲染成一个可离线打开的网页：");
+            ui.label(i18n::t("把世界渲染成一个可离线打开的网页："));
             ui.label(
-                RichText::new("网页里滚轮缩放、拖动画布，鼠标移上去显示方块坐标与群系。")
-                    .size(12.0)
-                    .color(theme::TEXT_DIM),
+                RichText::new(i18n::t(
+                    "网页里滚轮缩放、拖动画布，鼠标移上去显示方块坐标与群系。",
+                ))
+                .size(12.0)
+                .color(theme::TEXT_DIM),
             );
             ui.add_space(8.0);
 
-            ui.label(RichText::new("导出哪些维度").strong());
+            ui.label(RichText::new(i18n::t("导出哪些维度")).strong());
             for (id, display) in &dims {
                 let mut checked = app.export_dims.iter().any(|d| d == id);
                 if ui.checkbox(&mut checked, display).changed() {
@@ -2817,10 +3102,10 @@ fn export_html_window(app: &mut App, ctx: &egui::Context) {
 
             ui.add_space(4.0);
             ui.horizontal(|ui| {
-                if ui.small_button("全选").clicked() {
+                if ui.small_button(i18n::t("全选")).clicked() {
                     app.export_dims = dims.iter().map(|(id, _)| id.clone()).collect();
                 }
-                if ui.small_button("全不选").clicked() {
+                if ui.small_button(i18n::t("全不选")).clicked() {
                     app.export_dims.clear();
                 }
             });
@@ -2828,9 +3113,10 @@ fn export_html_window(app: &mut App, ctx: &egui::Context) {
             ui.add_space(10.0);
             let total: usize = app.tab().map(|t| t.chunk_count()).unwrap_or(0);
             ui.label(
-                RichText::new(format!(
+                RichText::new(i18n::tf(
                     "当前维度共 {total} 个区块。区块多时会自动降低贴图精度，\
-                     8 万区块大约需要几十秒。"
+                     8 万区块大约需要几十秒。",
+                    &[("total", total.to_string())],
                 ))
                 .size(12.0)
                 .color(theme::TEXT_DIM),
@@ -2842,14 +3128,13 @@ fn export_html_window(app: &mut App, ctx: &egui::Context) {
                 if ui
                     .add_enabled(
                         can,
-                        egui::Button::new("选择保存位置并导出")
-                            .fill(theme::ACCENT_SOFT),
+                        egui::Button::new(i18n::t("选择保存位置并导出")).fill(theme::ACCENT_SOFT),
                     )
                     .clicked()
                 {
                     start = true;
                 }
-                if ui.button("取消").clicked() {
+                if ui.button(i18n::t("取消")).clicked() {
                     app.show_export_html = false;
                 }
             });
@@ -2865,7 +3150,7 @@ fn export_html_window(app: &mut App, ctx: &egui::Context) {
 /// 弹出保存对话框并启动后台导出。
 fn start_html_export(app: &mut App) {
     let Some(tab) = app.tab() else {
-        app.set_status("没有打开的存档", StatusKind::Error);
+        app.set_status(i18n::t("没有打开的存档"), StatusKind::Error);
         return;
     };
     let name = tab.name.clone();
@@ -2873,10 +3158,10 @@ fn start_html_export(app: &mut App) {
     let dims = app.export_dims.clone();
     let mode = app.slice_mode();
 
-    let default_name = format!("{name}_地图.html");
+    let default_name = i18n::tf("{name}_地图.html", &[("name", name.to_string())]);
     let Some(out) = rfd::FileDialog::new()
         .set_file_name(default_name)
-        .add_filter("HTML 网页", &["html"])
+        .add_filter(i18n::t("HTML 网页"), &["html"])
         .save_file()
     else {
         return;
@@ -2884,9 +3169,8 @@ fn start_html_export(app: &mut App) {
 
     app.jobs.spawn_export_html(root, dims, out, mode);
     app.show_export_html = false;
-    app.set_status("正在导出全图，请稍候…", StatusKind::Info);
+    app.set_status(i18n::t("正在导出全图，请稍候…"), StatusKind::Info);
 }
-
 
 /// 「大存档可以保存缓存」提示。
 ///
@@ -2896,7 +3180,7 @@ fn cache_prompt_window(app: &mut App, ctx: &egui::Context) {
     let mut open = app.show_cache_prompt;
     let mut do_save = false;
 
-    egui::Window::new("存档较大，建议保存缩略图缓存")
+    egui::Window::new(i18n::t("存档较大，建议保存缩略图缓存"))
         .collapsible(false)
         .resizable(false)
         .open(&mut open)
@@ -2904,20 +3188,20 @@ fn cache_prompt_window(app: &mut App, ctx: &egui::Context) {
         .show(ctx, |ui| {
             ui.set_min_width(430.0);
 
-            ui.label(format!(
-                "当前维度有 {n} 个区块。每次打开都要重新读盘采样，比较慢。"
+            ui.label(i18n::tf(
+                "当前维度有 {n} 个区块。每次打开都要重新读盘采样，比较慢。",
+                &[("n", n.to_string())],
             ));
             ui.add_space(6.0);
-            ui.label(
-                RichText::new("保存缓存后：")
-                    .strong(),
-            );
-            ui.label("· 缩略图与每个 region 的指纹一起存到磁盘");
-            ui.label("· 下次打开先读缓存，只重算「region 文件有变化」的部分");
-            ui.label("· 缓存位置：程序所在目录下的「地图缓存」文件夹");
+            ui.label(RichText::new(i18n::t("保存缓存后：")).strong());
+            ui.label(i18n::t("· 缩略图与每个 region 的指纹一起存到磁盘"));
+            ui.label(i18n::t(
+                "· 下次打开先读缓存，只重算「region 文件有变化」的部分",
+            ));
+            ui.label(i18n::t("· 缓存位置：程序所在目录下的「地图缓存」文件夹"));
             ui.add_space(6.0);
             ui.label(
-                RichText::new("存档没改动的话，下次几乎是秒开。")
+                RichText::new(i18n::t("存档没改动的话，下次几乎是秒开。"))
                     .size(12.0)
                     .color(theme::TEXT_DIM),
             );
@@ -2925,12 +3209,12 @@ fn cache_prompt_window(app: &mut App, ctx: &egui::Context) {
             ui.add_space(12.0);
             ui.horizontal(|ui| {
                 if ui
-                    .add(egui::Button::new("现在保存缓存").fill(theme::ACCENT_SOFT))
+                    .add(egui::Button::new(i18n::t("现在保存缓存")).fill(theme::ACCENT_SOFT))
                     .clicked()
                 {
                     do_save = true;
                 }
-                if ui.button("以后再说").clicked() {
+                if ui.button(i18n::t("以后再说")).clicked() {
                     app.show_cache_prompt = false;
                 }
             });
@@ -2946,16 +3230,15 @@ fn cache_prompt_window(app: &mut App, ctx: &egui::Context) {
     }
 }
 
-
 /// 导出/缓存任务进行中的浮窗。
 ///
-/// 只在存在"导出全图 HTML"或"保存缓存"任务时显示。
+/// 只在存在i18n::t("导出全图 HTML")或i18n::t("保存缓存")任务时显示。
 /// 大存档导出要几十秒到几分钟，没有明确的进度指示用户会以为程序卡死。
 fn export_progress_window(app: &mut App, ctx: &egui::Context) {
     let busy = app.jobs.labels();
     let job = busy
         .iter()
-        .find(|(label, _)| label.contains("导出") || label.contains("缓存"));
+        .find(|(label, _)| label.contains(i18n::t("导出")) || label.contains(i18n::t("缓存")));
 
     let Some((label, prog)) = job else {
         return;
@@ -2967,7 +3250,7 @@ fn export_progress_window(app: &mut App, ctx: &egui::Context) {
         0.0
     };
 
-    egui::Window::new("处理中")
+    egui::Window::new(i18n::t("处理中"))
         .collapsible(false)
         .resizable(false)
         .title_bar(false)
@@ -2983,23 +3266,21 @@ fn export_progress_window(app: &mut App, ctx: &egui::Context) {
             );
             ui.add_space(6.0);
 
-            ui.add(
-                egui::ProgressBar::new(frac)
-                    .desired_width(340.0)
-                    .text(if prog.message.is_empty() {
-                        // 任务还没发出第一条进度。给个更具体的说明，
-                        // 而不是干巴巴的"准备中…"。
-                        format!("{label} · 准备中")
-                    } else if prog.total > 0 {
-                        format!("{}  {:.0}%", prog.message, frac * 100.0)
-                    } else {
-                        prog.message.clone()
-                    }),
-            );
+            ui.add(egui::ProgressBar::new(frac).desired_width(340.0).text(
+                if prog.message.is_empty() {
+                    // 任务还没发出第一条进度。给个更具体的说明，
+                    // 而不是干巴巴的i18n::t("准备中…")。
+                    i18n::tf("{label} · 准备中", &[("label", label.to_string())])
+                } else if prog.total > 0 {
+                    format!("{}  {:.0}%", prog.message, frac * 100.0)
+                } else {
+                    prog.message.clone()
+                },
+            ));
 
             ui.add_space(4.0);
             ui.label(
-                RichText::new("大存档需要几分钟，请勿关闭程序。")
+                RichText::new(i18n::t("大存档需要几分钟，请勿关闭程序。"))
                     .size(11.5)
                     .color(theme::TEXT_DIM),
             );
@@ -3009,20 +3290,18 @@ fn export_progress_window(app: &mut App, ctx: &egui::Context) {
     ctx.request_repaint_after(std::time::Duration::from_millis(120));
 }
 
-
 /// 把内部任务名翻译成给人看的一句话。
 fn job_title(label: &str) -> String {
-    if label.starts_with("读取缓存") {
-        "读取缩略图缓存".into()
-    } else if label.starts_with("保存缓存") {
-        "保存缩略图缓存".into()
-    } else if label.contains("导出") {
-        "导出全图 HTML".into()
+    if label.starts_with(i18n::t("读取缓存")) {
+        i18n::t("读取缩略图缓存").into()
+    } else if label.starts_with(i18n::t("保存缓存")) {
+        i18n::t("保存缩略图缓存").into()
+    } else if label.contains(i18n::t("导出")) {
+        i18n::t("导出全图 HTML").into()
     } else {
         label.to_string()
     }
 }
-
 
 #[cfg(test)]
 mod gateway_guard_tests {

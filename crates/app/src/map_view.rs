@@ -5,9 +5,13 @@
 //! - 视口内只绘制可见区块
 //! - 未生成/未采样的区块画成深色棋盘格，和已生成地形区分开
 
+use crate::i18n;
+use crate::tr;
 use std::collections::HashMap;
 
-use eframe::egui::{self, Color32, ColorImage, Pos2, Rect, Sense, Stroke, TextureHandle, TextureOptions, Vec2};
+use eframe::egui::{
+    self, Color32, ColorImage, Pos2, Rect, Sense, Stroke, TextureHandle, TextureOptions, Vec2,
+};
 use mcworld_core::chunk::Column;
 use mcworld_core::world::ChunkSurface;
 
@@ -35,10 +39,10 @@ pub struct ChunkTile {
     pub biome: Option<String>,
     /// 采样列数据，供鼠标悬停查询方块与高度。
     ///
-    /// **默认不保留**：这是"缩略图化"的关键。
+    /// **默认不保留**：这是i18n::t("缩略图化")的关键。
     /// 256 个 Column 每个都带一个 String（方块名），一个区块大约 8-12 KB。
     /// 上万区块就是上百 MB —— 而且这些数据本来就已经烘焙进纹理了，
-    /// 纹理才是真正需要的"缩略图"。
+    /// 纹理才是真正需要的i18n::t("缩略图")。
     ///
     /// 只有在需要精确查询（悬停提示）时，才从存档重新读这一个区块。
     /// 这样地图滚动时不会因为保留原始数据而越来越卡。
@@ -49,7 +53,7 @@ pub struct ChunkTile {
 #[derive(Default)]
 pub struct TileCache {
     tiles: HashMap<(i32, i32), ChunkTile>,
-    /// 已确认"无数据"的区块，避免每帧重复请求。
+    /// 已确认i18n::t("无数据")的区块，避免每帧重复请求。
     missing: std::collections::HashSet<(i32, i32)>,
 }
 
@@ -76,11 +80,8 @@ impl TileCache {
         for (i, col) in surface.columns.iter().enumerate().take(256) {
             let x = i % 16;
             let z = i / 16;
-            img.pixels[z * 16 + x] = column_color(
-                col,
-                surface.x * 16 + x as i32,
-                surface.z * 16 + z as i32,
-            );
+            img.pixels[z * 16 + x] =
+                column_color(col, surface.x * 16 + x as i32, surface.z * 16 + z as i32);
         }
         // 原始 RGBA 像素（缓存要落盘它）
         let mut pixels = Vec::with_capacity(16 * 16 * 4);
@@ -105,11 +106,7 @@ impl TileCache {
             }
         }
         let avg_color = if an > 0 {
-            Color32::from_rgb(
-                (ar / an) as u8,
-                (ag / an) as u8,
-                (ab / an) as u8,
-            )
+            Color32::from_rgb((ar / an) as u8, (ag / an) as u8, (ab / an) as u8)
         } else {
             Color32::TRANSPARENT
         };
@@ -120,7 +117,7 @@ impl TileCache {
             TextureOptions::NEAREST,
         );
         // 只保留纹理。columns 在这里刻意丢弃 ——
-        // 它是"原始区块数据"，而纹理已经是它的缩略图。
+        // 它是i18n::t("原始区块数据")，而纹理已经是它的缩略图。
         // 需要细节时按需从磁盘重读（见 hover 查询）。
         self.tiles.insert(
             (surface.x, surface.z),
@@ -134,17 +131,15 @@ impl TileCache {
         );
     }
 
-    /// 丢弃某个区块范围内的缩略图与"无数据"标记。
+    /// 丢弃某个区块范围内的缩略图与i18n::t("无数据")标记。
     ///
     /// 删除 / 粘贴区块后调用：这块内容变了，纹理需要重新采样。
     /// 范围是闭区间（区块坐标）。
     pub fn drop_range(&mut self, x0: i32, z0: i32, x1: i32, z1: i32) {
-        self.tiles.retain(|(cx, cz), _| {
-            !(*cx >= x0 && *cx <= x1 && *cz >= z0 && *cz <= z1)
-        });
-        self.missing.retain(|(cx, cz)| {
-            !(*cx >= x0 && *cx <= x1 && *cz >= z0 && *cz <= z1)
-        });
+        self.tiles
+            .retain(|(cx, cz), _| !(*cx >= x0 && *cx <= x1 && *cz >= z0 && *cz <= z1));
+        self.missing
+            .retain(|(cx, cz)| !(*cx >= x0 && *cx <= x1 && *cz >= z0 && *cz <= z1));
     }
 
     /// 遍历所有已生成的缩略图（绘制用）。
@@ -159,12 +154,7 @@ impl TileCache {
     ///
     /// 与 `insert` 的区别：这里没有 ChunkSurface，
     /// 全部信息来自磁盘上的缩略图。
-    pub fn insert_from_pixels(
-        &mut self,
-        ctx: &egui::Context,
-        key: (i32, i32),
-        pixels: Vec<u8>,
-    ) {
+    pub fn insert_from_pixels(&mut self, ctx: &egui::Context, key: (i32, i32), pixels: Vec<u8>) {
         if pixels.len() != 16 * 16 * 4 {
             return;
         }
@@ -213,7 +203,6 @@ impl TileCache {
         self.tiles.get(&key)
     }
 
-
     /// 取出所有缩略图的像素，供写入缓存。
     ///
     /// 早期实现里 `ChunkTile` 只保留 texture 不保留像素，
@@ -241,7 +230,7 @@ impl TileCache {
 fn column_color(c: &Column, wx: i32, wz: i32) -> Color32 {
     if c.y < 0 {
         // 无地形（未生成 / 该列全空气）：用带一点蓝的深灰，
-        // 而不是纯黑——纯黑在地图上像"洞"，容易误以为渲染坏了。
+        // 而不是纯黑——纯黑在地图上像i18n::t("洞")，容易误以为渲染坏了。
         return Color32::from_rgb(0x2A, 0x2E, 0x38);
     }
 
@@ -265,7 +254,10 @@ pub struct MapCamera {
 
 impl Default for MapCamera {
     fn default() -> Self {
-        MapCamera { center: Vec2::ZERO, scale: 1.0 }
+        MapCamera {
+            center: Vec2::ZERO,
+            scale: 1.0,
+        }
     }
 }
 
@@ -287,7 +279,7 @@ impl MapCamera {
     /// 世界坐标的合理范围。Minecraft 世界边界是 ±30,000,000 方块，
     /// 留一点余量。
     ///
-    /// 限制它的原因：以光标为锚点缩放时，中心会按"锚点偏移 / 缩放比"移动。
+    /// 限制它的原因：以光标为锚点缩放时，中心会按i18n::t("锚点偏移 / 缩放比")移动。
     /// 反复在角落缩放会让中心漂到极大值，接着 `as i32` 饱和成边界值，
     /// 再参与加减就可能在 debug 构建里溢出 panic。
     pub const MAX_WORLD: f32 = 33_000_000.0;
@@ -469,7 +461,7 @@ pub fn draw(
     //   结果是帧率掉到个位数、地图看起来像卡死。
     //
     //   改成遍历缓存里的纹理（最多几万个），先用四叉判断是否在视野内，
-    //   再画。开销只跟"已加载的区块数"有关，与缩放级别无关。
+    //   再画。开销只跟i18n::t("已加载的区块数")有关，与缩放级别无关。
     for (&(cx, cz), tile) in cache.iter() {
         let world_min = Vec2::new(cx as f32 * 16.0, cz as f32 * 16.0);
         // 视野裁剪：区块整块落在视野外就跳过
@@ -485,7 +477,7 @@ pub fn draw(
         //
         // 直接 painter.image 一个 0.75×0.75 像素的四边形，
         // 会被光栅化丢掉（或只画出一个抖动点），全图缩小后整片是黑的。
-        // 这时它的信息量本来也只剩"平均颜色"，画矩形既快又稳。
+        // 这时它的信息量本来也只剩i18n::t("平均颜色")，画矩形既快又稳。
         let cell = Rect::from_min_size(p0, Vec2::splat(chunk_px.max(1.0)));
         if chunk_px < 1.5 {
             painter.rect_filled(cell, 0.0, tile.avg_color);
@@ -498,10 +490,18 @@ pub fn draw(
             );
         }
         drawn += 1;
-        if cx < dbg_min_x { dbg_min_x = cx; }
-        if cx > dbg_max_x { dbg_max_x = cx; }
-        if cz < dbg_min_z { dbg_min_z = cz; }
-        if cz > dbg_max_z { dbg_max_z = cz; }
+        if cx < dbg_min_x {
+            dbg_min_x = cx;
+        }
+        if cx > dbg_max_x {
+            dbg_max_x = cx;
+        }
+        if cz < dbg_min_z {
+            dbg_min_z = cz;
+        }
+        if cz > dbg_max_z {
+            dbg_max_z = cz;
+        }
     }
     let _ = (dbg_min_x, dbg_max_x, dbg_min_z, dbg_max_z);
 
@@ -555,11 +555,15 @@ pub fn draw(
         let lines = (gx1 as i64 - gx0 as i64 + 1) + (gz1 as i64 - gz0 as i64 + 1);
         if lines <= 4000 {
             for cx in gx0..=gx1 {
-                let x = cam.world_to_screen(Vec2::new(cx as f32 * 16.0, 0.0), rect).x;
+                let x = cam
+                    .world_to_screen(Vec2::new(cx as f32 * 16.0, 0.0), rect)
+                    .x;
                 painter.line_segment([Pos2::new(x, rect.min.y), Pos2::new(x, rect.max.y)], grid);
             }
             for cz in gz0..=gz1 {
-                let y = cam.world_to_screen(Vec2::new(0.0, cz as f32 * 16.0), rect).y;
+                let y = cam
+                    .world_to_screen(Vec2::new(0.0, cz as f32 * 16.0), rect)
+                    .y;
                 painter.line_segment([Pos2::new(rect.min.x, y), Pos2::new(rect.max.x, y)], grid);
             }
         }
@@ -603,12 +607,17 @@ pub fn draw(
                 egui::StrokeKind::Middle,
             );
 
-            let label = format!("粘贴 {pw}×{ph} 区块 → ({ax}, {az})  左键确认 / 右键取消");
-            let galley = painter.layout_no_wrap(
-                label,
-                egui::FontId::proportional(12.0),
-                Color32::WHITE,
+            let label = i18n::tf(
+                "粘贴 {pw}×{ph} 区块 → ({ax}, {az})  左键确认 / 右键取消",
+                &[
+                    ("pw", pw.to_string()),
+                    ("ph", ph.to_string()),
+                    ("ax", ax.to_string()),
+                    ("az", az.to_string()),
+                ],
             );
+            let galley =
+                painter.layout_no_wrap(label, egui::FontId::proportional(12.0), Color32::WHITE);
             let anchor = Pos2::new(r.left_top().x, r.left_top().y - 22.0);
             let bg = Rect::from_min_size(anchor, galley.size() + Vec2::new(10.0, 6.0));
             painter.rect_filled(bg, 4.0, Color32::from_rgb(0xC8, 0x30, 0x30));
@@ -635,11 +644,13 @@ pub fn draw(
     {
         if let Some(p) = response.interact_pointer_pos() {
             let w = cam.screen_to_world(p, rect);
-            let (cx, cz) = (
-                (w.x / 16.0).floor() as i32,
-                (w.y / 16.0).floor() as i32,
-            );
-            *selection = Some(ChunkSelection { x0: cx, z0: cz, x1: cx, z1: cz });
+            let (cx, cz) = ((w.x / 16.0).floor() as i32, (w.y / 16.0).floor() as i32);
+            *selection = Some(ChunkSelection {
+                x0: cx,
+                z0: cz,
+                x1: cx,
+                z1: cz,
+            });
             out.selecting = true;
         }
     }
@@ -658,12 +669,11 @@ pub fn draw(
 
     // 本帧是否刚刚结束一次框选：左键在这一帧被释放，且当前有选区。
     // （多选模式据此把选区「确认」进列表）
-    out.selecting_ended = response.drag_stopped_by(egui::PointerButton::Primary)
-        && selection.is_some()
-        && !panning;
+    out.selecting_ended =
+        response.drag_stopped_by(egui::PointerButton::Primary) && selection.is_some() && !panning;
 
     // 单击（左键或右键）：只记录坐标；选区是否清除由调用方决定。
-    // 这里把左右键都算作"单击"——右键平时用于平移，但**没有拖动**的右键
+    // 这里把左右键都算作i18n::t("单击")——右键平时用于平移，但**没有拖动**的右键
     // 是一次干净的点击，应当按用户的预期清除选区。
     let left_click = response.clicked_by(egui::PointerButton::Primary);
     let right_click = response.clicked_by(egui::PointerButton::Secondary);
@@ -686,7 +696,11 @@ pub fn draw(
         let p1 = cam.world_to_screen(Vec2::new(bx1 as f32, bz1 as f32), rect);
         let r = Rect::from_two_pos(p0, p1);
 
-        painter.rect_filled(r, 0.0, Color32::from_rgba_unmultiplied(0x6E, 0x8B, 0x5E, 46));
+        painter.rect_filled(
+            r,
+            0.0,
+            Color32::from_rgba_unmultiplied(0x6E, 0x8B, 0x5E, 46),
+        );
         // 白框 + 黑色外发光。与活动选区的「黑框 + 白晕」正好反过来，
         // 一眼就能分清哪些是已确认的、哪个是正在拖拽的。
         for (w, a) in [(8.0, 40u8), (6.0, 75), (4.5, 115)] {
@@ -705,7 +719,11 @@ pub fn draw(
         );
         // 序号角标
         let badge = r.left_top() + Vec2::new(11.0, 11.0);
-        painter.circle_filled(badge, 9.0, Color32::from_rgba_unmultiplied(0x2A, 0x33, 0x22, 235));
+        painter.circle_filled(
+            badge,
+            9.0,
+            Color32::from_rgba_unmultiplied(0x2A, 0x33, 0x22, 235),
+        );
         painter.text(
             badge,
             egui::Align2::CENTER_CENTER,
@@ -741,7 +759,12 @@ pub fn draw(
         );
 
         // 四角手柄：黑底白心
-        for corner in [r.left_top(), r.right_top(), r.left_bottom(), r.right_bottom()] {
+        for corner in [
+            r.left_top(),
+            r.right_top(),
+            r.left_bottom(),
+            r.right_bottom(),
+        ] {
             painter.rect_filled(
                 Rect::from_center_size(corner, Vec2::splat(10.0)),
                 0.0,
@@ -756,14 +779,21 @@ pub fn draw(
 
         // 选区信息
         let (a, b, c, d) = sel.normalized();
-        let mut label = format!(
-            "区块 ({a},{b}) → ({c},{d})  ·  {} 区块",
-            sel.chunk_count()
+        let mut label = i18n::tf(
+            "区块 ({a},{b}) → ({c},{d})  ·  {count} 区块",
+            &[("count", sel.chunk_count().to_string())],
         );
         if !opts.confirmed.is_empty() {
-            let total: usize = opts.confirmed.iter().map(|x| x.chunk_count()).sum::<usize>()
+            let total: usize = opts
+                .confirmed
+                .iter()
+                .map(|x| x.chunk_count())
+                .sum::<usize>()
                 + sel.chunk_count();
-            label.push_str(&format!("  ·  多选合计 {total}"));
+            label.push_str(&i18n::tf(
+                "  ·  多选合计 {total}",
+                &[("total", total.to_string())],
+            ));
         }
         let anchor = r.left_top() + Vec2::new(0.0, -22.0);
         let galley = painter.layout_no_wrap(
@@ -785,7 +815,7 @@ pub fn draw(
             painter.text(
                 sp + Vec2::new(0.0, -14.0),
                 egui::Align2::CENTER_BOTTOM,
-                "玩家",
+                i18n::t("玩家"),
                 egui::FontId::proportional(12.0),
                 Color32::from_rgb(0xF7, 0xF4, 0xEC),
             );
@@ -797,11 +827,15 @@ pub fn draw(
         let _ = sy;
         let sp = cam.world_to_screen(Vec2::new(sx as f32, sz as f32), rect);
         if rect.contains(sp) {
-            painter.circle_stroke(sp, 7.0, Stroke::new(2.0, Color32::from_rgb(0xC8, 0x8A, 0x3A)));
+            painter.circle_stroke(
+                sp,
+                7.0,
+                Stroke::new(2.0, Color32::from_rgb(0xC8, 0x8A, 0x3A)),
+            );
             painter.text(
                 sp + Vec2::new(0.0, 12.0),
                 egui::Align2::CENTER_TOP,
-                "出生点",
+                i18n::t("出生点"),
                 egui::FontId::proportional(11.0),
                 Color32::from_rgb(0xC8, 0x8A, 0x3A),
             );
@@ -811,12 +845,12 @@ pub fn draw(
     // ---- 坐标提示（右下角）----
     //
     // 注意：这个框贴着画布右下角，所以画布的实际高度必须是对的 ——
-    // 如果状态栏在 CentralPanel 之后声明，画布会按"没有状态栏"算高度，
+    // 如果状态栏在 CentralPanel 之后声明，画布会按i18n::t("没有状态栏")算高度，
     // 这个框的下半截就会被状态栏盖住（文字全看不见，只剩一条黑边）。
     // 布局顺序见 main.rs 里 update() 的调用处。
     if let Some(hover) = response.hover_pos() {
         let w = cam.screen_to_world(hover, rect);
-        let text = format!(
+        let text = tr!(
             "X {}  Z {}   缩放 {:.2}×   已加载 {} 区块",
             w.x.round() as i64,
             w.y.round() as i64,

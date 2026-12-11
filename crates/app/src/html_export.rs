@@ -12,9 +12,11 @@
 //! # 性能
 //!
 //! 导出优先复用缩略图缓存（见 `crate::cache`）。缓存命中时直接拿每区块
-//! 16×16 的像素贴图，跳过"解压 + 解析 NBT + 扫 24 个 section"这一整套。
+//! 16×16 的像素贴图，跳过i18n::t("解压 + 解析 NBT + 扫 24 个 section")这一整套。
 //! 只有 region 文件变过、或缓存里没有的区块才回退到读盘。
 
+use crate::i18n;
+use crate::tr;
 use std::collections::{BTreeMap, HashMap};
 use std::path::Path;
 
@@ -69,15 +71,13 @@ pub fn render_dimension(
     progress: &mut dyn FnMut(&str, usize, usize),
 ) -> Result<DimImage, String> {
     // 扫描阶段也要报进度：8 万区块的存档光 scan_chunks 就要几分钟，
-    // 期间不给反馈的话界面上就是个不动的"准备中…"。
+    // 期间不给反馈的话界面上就是个不动的i18n::t("准备中…")。
     let metas = {
-        let mut sc = |done: usize, total: usize| progress("扫描区块", done, total);
-        world
-            .scan_chunks(dim, &mut sc)
-            .map_err(|e| e.to_string())?
+        let mut sc = |done: usize, total: usize| progress(i18n::t("扫描区块"), done, total);
+        world.scan_chunks(dim, &mut sc).map_err(|e| e.to_string())?
     };
     if metas.is_empty() {
-        return Err(format!("{} 没有区块", dim.display));
+        return Err(tr!("{} 没有区块", i18n::tr_str(&dim.display)));
     }
 
     let (mut min_x, mut max_x, mut min_z, mut max_z) = (i32::MAX, i32::MIN, i32::MAX, i32::MIN);
@@ -96,9 +96,13 @@ pub fn render_dimension(
 
     let pixels = width as u64 * height as u64;
     if pixels > 80_000_000 {
-        return Err(format!(
-            "{} 太大（{width}×{height} 像素），请分区域导出",
-            dim.display
+        return Err(i18n::tf(
+            "{dim} 太大（{width}×{height} 像素），请分区域导出",
+            &[
+                ("dim", i18n::tr_str(&i18n::tr_str(&dim.display))),
+                ("width", format!("{}", width)),
+                ("height", format!("{}", height)),
+            ],
         ));
     }
 
@@ -121,7 +125,7 @@ pub fn render_dimension(
 
     for (i, m) in metas.iter().enumerate() {
         if i % 32 == 0 {
-            progress("渲染区块", i, total);
+            progress(i18n::t("渲染区块"), i, total);
         }
 
         let bx = ((m.x - min_x) as u32) * tile as u32;
@@ -196,11 +200,11 @@ pub fn render_dimension(
         }
     }
 
-    progress("渲染区块", total, total);
+    progress(i18n::t("渲染区块"), total, total);
 
     Ok(DimImage {
         dim_id: dim.id.clone(),
-        dim_display: dim.display.clone(),
+        dim_display: i18n::tr_str(&i18n::tr_str(&dim.display)),
         bounds: (min_x, min_z, max_x, max_z),
         width,
         height,
@@ -271,11 +275,18 @@ impl Crc32 {
         for (i, slot) in table.iter_mut().enumerate() {
             let mut c = i as u32;
             for _ in 0..8 {
-                c = if c & 1 != 0 { 0xEDB8_8320 ^ (c >> 1) } else { c >> 1 };
+                c = if c & 1 != 0 {
+                    0xEDB8_8320 ^ (c >> 1)
+                } else {
+                    c >> 1
+                };
             }
             *slot = c;
         }
-        Crc32 { table, value: 0xFFFF_FFFF }
+        Crc32 {
+            table,
+            value: 0xFFFF_FFFF,
+        }
     }
 
     fn update(&mut self, data: &[u8]) {
@@ -511,7 +522,7 @@ var dragState = {{ active: false, x: 0, y: 0, sl: 0, st: 0, stage: null, moved: 
 document.querySelectorAll('.stage').forEach(function (stage) {{
   stage.addEventListener('mousedown', function (e) {{
     if (e.button !== 0) return; // 只响应左键
-    // 阻止浏览器把这次按下当成"拖拽图片"或"选中文字"
+    // 阻止浏览器把这次按下当成i18n::t("拖拽图片")或i18n::t("选中文字")
     e.preventDefault();
     dragState.active = true;
     dragState.moved = false;
@@ -529,7 +540,7 @@ window.addEventListener('mousemove', function (e) {{
   if (!dragState.active || !dragState.stage) return;
   var dx = e.clientX - dragState.x;
   var dy = e.clientY - dragState.y;
-  // 移动超过 3px 才算拖动，避免"只是点了一下"就把画布挪走
+  // 移动超过 3px 才算拖动，避免i18n::t("只是点了一下")就把画布挪走
   if (!dragState.moved && Math.abs(dx) + Math.abs(dy) < 3) return;
   dragState.moved = true;
   dragState.stage.scrollLeft = dragState.sl - dx;
@@ -595,7 +606,7 @@ fn base64(data: &[u8]) -> String {
 // 入口
 // ---------------------------------------------------------------------------
 
-/// 从磁盘加载某个维度的缩略图缓存，并剔除"region 已变化"的区块。
+/// 从磁盘加载某个维度的缩略图缓存，并剔除i18n::t("region 已变化")的区块。
 ///
 /// 返回可复用的区块表；缓存不存在 / 格式不符 / 变化太大时返回空表
 /// （调用方会全部走读盘，行为与没有缓存时一致）。
@@ -634,7 +645,13 @@ pub fn load_usable_cache(
 
 fn sanitize(id: &str) -> String {
     id.chars()
-        .map(|c| if c.is_ascii_alphanumeric() || c == '-' || c == '_' { c } else { '_' })
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || c == '-' || c == '_' {
+                c
+            } else {
+                '_'
+            }
+        })
         .collect()
 }
 
@@ -665,7 +682,7 @@ pub fn export_html(
         .collect();
 
     if selected.is_empty() {
-        return Err("没有可导出的维度".into());
+        return Err(i18n::t("没有可导出的维度").into());
     }
 
     let mut images = Vec::new();
@@ -673,11 +690,15 @@ pub fn export_html(
     let mut total_sampled = 0usize;
 
     for dim in &selected {
-        progress(&format!("读取缓存 · {}", dim.display), 0, 1);
+        progress(&tr!("读取缓存 · {}", i18n::tr_str(&dim.display)), 0, 1);
         let cached = load_usable_cache(world_root, dim, &slice, data_version);
 
         let mut cb = |phase: &str, done: usize, total: usize| {
-            progress(&format!("{} {}", dim.display, phase), done, total);
+            progress(
+                &format!("{} {}", i18n::tr_str(&dim.display), phase),
+                done,
+                total,
+            );
         };
         let img = render_dimension(&world, dim, mode, &cached, &mut cb)?;
         total_reused += img.reused;
@@ -685,12 +706,12 @@ pub fn export_html(
         images.push(img);
     }
 
-    progress("生成网页", 0, 1);
+    progress(i18n::t("生成网页"), 0, 1);
     let html = build_html(&images, &world_name);
     std::fs::write(out_path, html.as_bytes()).map_err(|e| e.to_string())?;
 
     let total_chunks: usize = images.iter().map(|i| i.chunk_count).sum();
-    let mut msg = format!(
+    let mut msg = tr!(
         "已导出 {} 个维度、{} 个区块 → {}\n缓存复用 {} 个，读盘 {} 个",
         images.len(),
         total_chunks,

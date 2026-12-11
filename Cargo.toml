@@ -3,7 +3,7 @@ resolver = "2"
 members = ["crates/core", "crates/app"]
 
 [workspace.package]
-version = "1.0.9"
+version = "1.0.10"
 edition = "2021"
 rust-version = "1.80"
 
@@ -30,3 +30,4 @@ incremental = true
 # 需要断点调试时，临时把这两行注释掉即可。
 debug = 0
 strip = "debuginfo"
+

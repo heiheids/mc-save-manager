@@ -31,7 +31,11 @@ fn unpack_indices(data: &[i64], bits: u32, count: usize) -> Vec<u16> {
         return out;
     }
     let per_long = (64 / bits) as usize;
-    let mask = if bits >= 64 { u64::MAX } else { (1u64 << bits) - 1 };
+    let mask = if bits >= 64 {
+        u64::MAX
+    } else {
+        (1u64 << bits) - 1
+    };
     for v in data.iter() {
         let uv = *v as u64;
         for k in 0..per_long {
@@ -109,7 +113,10 @@ impl SectionView {
             Some(idx) => {
                 let i = y * 256 + z * 16 + x;
                 let pi = idx.get(i).copied().unwrap_or(0) as usize;
-                self.palette.get(pi).map(|s| s.as_str()).unwrap_or("minecraft:air")
+                self.palette
+                    .get(pi)
+                    .map(|s| s.as_str())
+                    .unwrap_or("minecraft:air")
             }
         }
     }
@@ -165,7 +172,12 @@ pub fn parse_section(tag: &Tag) -> Option<SectionView> {
             .map(|data| unpack_indices(data, bits, 4096)),
     };
 
-    Some(SectionView { y, palette, indices, bits })
+    Some(SectionView {
+        y,
+        palette,
+        indices,
+        bits,
+    })
 }
 
 /// 解析区块的所有 section（按 Y 升序）。
@@ -194,7 +206,11 @@ pub const CHUNK_MAX_Y: i32 = 320;
 ///
 /// 返回值是**世界坐标 Y**（已加上世界底部）。缺失时返回 None。
 pub fn heightmap(c: &Compound, name: &str) -> Option<Vec<i32>> {
-    let arr = c.get("Heightmaps")?.as_compound()?.get(name)?.as_long_array()?;
+    let arr = c
+        .get("Heightmaps")?
+        .as_compound()?
+        .get(name)?
+        .as_long_array()?;
     let mut out = Vec::with_capacity(256);
     let values_per_long = 7usize;
     let mask = 0x1FFu64;
@@ -236,7 +252,12 @@ pub enum SliceMode {
 ///   下界默认用它（`y = 65`），因为顶部有基岩天花板。
 pub fn surface_columns(sections: &[SectionView], mode: SliceMode) -> Vec<Column> {
     let mut out: Vec<Column> = (0..256)
-        .map(|_| Column { y: -1, block: "minecraft:air".into(), color: [0, 0, 0], biome: None })
+        .map(|_| Column {
+            y: -1,
+            block: "minecraft:air".into(),
+            color: [0, 0, 0],
+            biome: None,
+        })
         .collect();
 
     match mode {
@@ -381,7 +402,13 @@ pub fn surface_columns(sections: &[SectionView], mode: SliceMode) -> Vec<Column>
 /// 1.18+ 的群系按 4×4×4 的单元格存储：每个 section 的 `biomes.palette` + `data`，
 /// 索引位宽 `max(0, ceil(log2(n)))`（注意是 **0**，不是方块那种最小值 4），
 /// 每个 long 存 `64/bits` 项，索引顺序同样是 YZX 但每轴只有 4 格。
-pub fn biome_at(sections: &[SectionView], biomes: &[BiomeSection], x: i32, y: i32, z: i32) -> Option<String> {
+pub fn biome_at(
+    sections: &[SectionView],
+    biomes: &[BiomeSection],
+    x: i32,
+    y: i32,
+    z: i32,
+) -> Option<String> {
     let sec_y = y.div_euclid(16) as i8;
     let sec = biomes.iter().find(|b| b.y == sec_y)?;
     if sec.palette.is_empty() {
@@ -416,17 +443,25 @@ impl BiomeSection {
 /// 解析区块的生物群系数据。
 pub fn parse_biomes(chunk: &Tag) -> Vec<BiomeSection> {
     let mut out = Vec::new();
-    let Some(c) = chunk.as_compound() else { return out };
+    let Some(c) = chunk.as_compound() else {
+        return out;
+    };
     let Some((_, items)) = c.get("sections").and_then(|t| t.as_list()) else {
         return out;
     };
     for it in items {
-        let Some(sec) = it.as_compound() else { continue };
-        let Some(y) = sec.get("Y").and_then(|t| t.as_i8()) else { continue };
+        let Some(sec) = it.as_compound() else {
+            continue;
+        };
+        let Some(y) = sec.get("Y").and_then(|t| t.as_i8()) else {
+            continue;
+        };
         let Some(bio) = sec.get("biomes").and_then(|t| t.as_compound()) else {
             continue;
         };
-        let Some(palette_tag) = bio.get("palette") else { continue };
+        let Some(palette_tag) = bio.get("palette") else {
+            continue;
+        };
         let palette = read_palette(palette_tag);
         let bits = {
             let n = palette.len().max(1);
@@ -437,7 +472,11 @@ pub fn parse_biomes(chunk: &Tag) -> Vec<BiomeSection> {
             .get("data")
             .and_then(|t| t.as_long_array())
             .map(|d| unpack_indices(d, bits, 64));
-        out.push(BiomeSection { y, palette, indices });
+        out.push(BiomeSection {
+            y,
+            palette,
+            indices,
+        });
     }
     out.sort_by_key(|b| b.y);
     out
@@ -448,8 +487,13 @@ pub fn count_blocks(sections: &[SectionView]) -> std::collections::HashMap<Strin
     let mut m = std::collections::HashMap::new();
     for sec in sections {
         if sec.is_uniform() {
-            *m.entry(sec.palette.first().cloned().unwrap_or_else(|| "minecraft:air".into()))
-                .or_insert(0) += 4096;
+            *m.entry(
+                sec.palette
+                    .first()
+                    .cloned()
+                    .unwrap_or_else(|| "minecraft:air".into()),
+            )
+            .or_insert(0) += 4096;
             continue;
         }
         for y in 0..16 {
@@ -500,7 +544,10 @@ mod tests {
                 Tag::Compound(c)
             })
             .collect();
-        bs.insert("palette".into(), Tag::new_list(TagType::Compound, pal_items));
+        bs.insert(
+            "palette".into(),
+            Tag::new_list(TagType::Compound, pal_items),
+        );
         if let Some(d) = data {
             bs.insert("data".into(), Tag::LongArray(d));
         }
@@ -556,10 +603,7 @@ mod tests {
         let mut bs = Compound::new();
         bs.insert(
             "palette".into(),
-            Tag::new_list(
-                TagType::String,
-                vec![Tag::String("minecraft:dirt".into())],
-            ),
+            Tag::new_list(TagType::String, vec![Tag::String("minecraft:dirt".into())]),
         );
         let mut s = Compound::new();
         s.insert("Y".into(), Tag::Byte(0));
@@ -613,7 +657,9 @@ mod tests {
         let air_top = parse_section(&make_section(3, vec!["minecraft:air"], None)).unwrap();
         let c = Compound::new();
         let cols = surface_columns(&[stone, dirt, air_top], SliceMode::Surface);
-        assert!(cols.iter().all(|col| col.y == 47 && col.block == "minecraft:dirt"));
+        assert!(cols
+            .iter()
+            .all(|col| col.y == 47 && col.block == "minecraft:dirt"));
     }
 
     #[test]
@@ -698,7 +744,9 @@ mod tests {
         assert!(
             cols.iter().all(|c| c.y == 31),
             "应命中石头层顶部 Y=31，实际 {:?}",
-            cols.iter().map(|c| c.y).collect::<std::collections::HashSet<_>>()
+            cols.iter()
+                .map(|c| c.y)
+                .collect::<std::collections::HashSet<_>>()
         );
         assert!(cols.iter().all(|c| c.block == "minecraft:stone"));
     }
@@ -722,7 +770,9 @@ mod tests {
         assert!(
             cols.iter().all(|c| c.y == 63),
             "顶层深板岩上方是空气，应命中 Y=63，实际 {:?}",
-            cols.iter().map(|c| c.y).collect::<std::collections::HashSet<_>>()
+            cols.iter()
+                .map(|c| c.y)
+                .collect::<std::collections::HashSet<_>>()
         );
         assert!(cols.iter().all(|c| c.block == "minecraft:deepslate"));
     }
@@ -757,7 +807,8 @@ mod tests {
     #[test]
     fn surface_skips_bedrock_ceiling() {
         // 模拟下界：Y=8 是 netherrack，Y=9 是基岩天花板
-        let netherrack = parse_section(&make_section(0, vec!["minecraft:netherrack"], None)).unwrap();
+        let netherrack =
+            parse_section(&make_section(0, vec!["minecraft:netherrack"], None)).unwrap();
         let bedrock = parse_section(&make_section(1, vec!["minecraft:bedrock"], None)).unwrap();
         let c = Compound::new();
         let cols = surface_columns(&[netherrack, bedrock], SliceMode::Surface);
@@ -811,6 +862,9 @@ mod tests {
     fn fixed_slice_missing_section_is_empty() {
         let stone = parse_section(&make_section(0, vec!["minecraft:stone"], None)).unwrap();
         let cols = surface_columns(&[stone], SliceMode::Fixed(200));
-        assert!(cols.iter().all(|col| col.y == -1), "不存在的 section 应为空");
+        assert!(
+            cols.iter().all(|col| col.y == -1),
+            "不存在的 section 应为空"
+        );
     }
 }

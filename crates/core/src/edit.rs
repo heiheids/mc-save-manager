@@ -180,9 +180,13 @@ pub fn delete_entities(
             if !filter.chunks.is_empty() && !filter.chunks.contains(&(cx, cz)) {
                 continue;
             }
-            let Some(tag) = rf.chunk(cx, cz)? else { continue };
+            let Some(tag) = rf.chunk(cx, cz)? else {
+                continue;
+            };
             let mut tag = tag;
-            let Some(c) = tag.as_compound_mut() else { continue };
+            let Some(c) = tag.as_compound_mut() else {
+                continue;
+            };
             // 1.17+ 用 Entities；proto-chunk 里可能是 entities
             let key = if c.contains_key("Entities") {
                 "Entities"
@@ -246,23 +250,31 @@ pub fn delete_entities(
 }
 
 /// 统计各类型的实体数量（用于实体管理面板）。
-pub fn entity_type_counts(
-    dim: &Dimension,
-) -> crate::safety::Result<HashMap<String, usize>> {
+pub fn entity_type_counts(dim: &Dimension) -> crate::safety::Result<HashMap<String, usize>> {
     let mut out = HashMap::new();
     let dir = dim.dir(RegionKind::Entities);
     for (rx, rz, path) in anvil::list_region_files(&dir)? {
         let mut rf = RegionFile::open(&path)?;
         for idx in rf.indices() {
             let (cx, cz) = anvil::abs_chunk(rx, rz, idx % 32, idx / 32);
-            let Some(tag) = rf.chunk(cx, cz)? else { continue };
+            let Some(tag) = rf.chunk(cx, cz)? else {
+                continue;
+            };
             let Some(c) = tag.as_compound() else { continue };
-            let key = if c.contains_key("Entities") { "Entities" } else { "entities" };
+            let key = if c.contains_key("Entities") {
+                "Entities"
+            } else {
+                "entities"
+            };
             let Some((_, items)) = c.get(key).and_then(|t| t.as_list()) else {
                 continue;
             };
             for e in items {
-                if let Some(id) = e.as_compound().and_then(|c| c.get("id")).and_then(|t| t.as_str()) {
+                if let Some(id) = e
+                    .as_compound()
+                    .and_then(|c| c.get("id"))
+                    .and_then(|t| t.as_str())
+                {
                     *out.entry(id.to_string()).or_insert(0) += 1;
                 }
             }
@@ -344,20 +356,85 @@ impl CleanupPreset {
             CleanupPreset::NonLiving => {
                 // 用"排除生物"的方式更稳妥：列出常见生物反向排除
                 f.excluding(&[
-                    "player", "villager", "wandering_trader", "iron_golem", "snow_golem",
-                    "armor_stand", "item_frame", "glow_item_frame", "painting",
-                    "sheep", "cow", "pig", "chicken", "horse", "donkey", "mule",
-                    "llama", "trader_llama", "wolf", "cat", "ocelot", "fox", "rabbit",
-                    "parrot", "bat", "bee", "axolotl", "turtle", "dolphin", "squid",
-                    "glow_squid", "cod", "salmon", "tropical_fish", "pufferfish",
-                    "tadpole", "frog", "allay", "goat", "camel", "sniffer", "armadillo",
-                    "zombie", "skeleton", "creeper", "spider", "cave_spider", "enderman",
-                    "endermite", "silverfish", "witch", "pillager", "vindicator",
-                    "evoker", "illusioner", "ravager", "vex", "blaze", "ghast",
-                    "magma_cube", "slime", "wither_skeleton", "wither", "ender_dragon",
-                    "shulker", "guardian", "elder_guardian", "drowned", "husk",
-                    "stray", "phantom", "pillager", "zoglin", "hoglin", "piglin",
-                    "piglin_brute", "zombified_piglin", "strider", "warden",
+                    "player",
+                    "villager",
+                    "wandering_trader",
+                    "iron_golem",
+                    "snow_golem",
+                    "armor_stand",
+                    "item_frame",
+                    "glow_item_frame",
+                    "painting",
+                    "sheep",
+                    "cow",
+                    "pig",
+                    "chicken",
+                    "horse",
+                    "donkey",
+                    "mule",
+                    "llama",
+                    "trader_llama",
+                    "wolf",
+                    "cat",
+                    "ocelot",
+                    "fox",
+                    "rabbit",
+                    "parrot",
+                    "bat",
+                    "bee",
+                    "axolotl",
+                    "turtle",
+                    "dolphin",
+                    "squid",
+                    "glow_squid",
+                    "cod",
+                    "salmon",
+                    "tropical_fish",
+                    "pufferfish",
+                    "tadpole",
+                    "frog",
+                    "allay",
+                    "goat",
+                    "camel",
+                    "sniffer",
+                    "armadillo",
+                    "zombie",
+                    "skeleton",
+                    "creeper",
+                    "spider",
+                    "cave_spider",
+                    "enderman",
+                    "endermite",
+                    "silverfish",
+                    "witch",
+                    "pillager",
+                    "vindicator",
+                    "evoker",
+                    "illusioner",
+                    "ravager",
+                    "vex",
+                    "blaze",
+                    "ghast",
+                    "magma_cube",
+                    "slime",
+                    "wither_skeleton",
+                    "wither",
+                    "ender_dragon",
+                    "shulker",
+                    "guardian",
+                    "elder_guardian",
+                    "drowned",
+                    "husk",
+                    "stray",
+                    "phantom",
+                    "pillager",
+                    "zoglin",
+                    "hoglin",
+                    "piglin",
+                    "piglin_brute",
+                    "zombified_piglin",
+                    "strider",
+                    "warden",
                 ])
             }
         }
@@ -455,7 +532,9 @@ pub fn copy_chunks(
     for cx in xa..=xb {
         for cz in za..=zb {
             let (rx, rz) = (anvil::region_coord(cx), anvil::region_coord(cz));
-            let path = dim.dir(RegionKind::Terrain).join(anvil::region_file_name(rx, rz));
+            let path = dim
+                .dir(RegionKind::Terrain)
+                .join(anvil::region_file_name(rx, rz));
             if !path.exists() {
                 continue;
             }
@@ -474,7 +553,11 @@ pub fn copy_chunks(
                 .unwrap_or(0);
             cb.block_entities += be_count;
 
-            cb.chunks.push(CopiedChunk { dx: cx - xa, dz: cz - za, tag });
+            cb.chunks.push(CopiedChunk {
+                dx: cx - xa,
+                dz: cz - za,
+                tag,
+            });
         }
     }
 
@@ -482,7 +565,9 @@ pub fn copy_chunks(
         for cx in xa..=xb {
             for cz in za..=zb {
                 let (rx, rz) = (anvil::region_coord(cx), anvil::region_coord(cz));
-                let path = dim.dir(RegionKind::Entities).join(anvil::region_file_name(rx, rz));
+                let path = dim
+                    .dir(RegionKind::Entities)
+                    .join(anvil::region_file_name(rx, rz));
                 if !path.exists() {
                     continue;
                 }
@@ -550,7 +635,9 @@ pub fn paste_chunks(
         let cz = target_z + chunk.dz;
         let (rx, rz) = (anvil::region_coord(cx), anvil::region_coord(cz));
 
-        let path = dim.dir(RegionKind::Terrain).join(anvil::region_file_name(rx, rz));
+        let path = dim
+            .dir(RegionKind::Terrain)
+            .join(anvil::region_file_name(rx, rz));
         if let Some(parent) = path.parent() {
             std::fs::create_dir_all(parent).ok();
         }
@@ -585,7 +672,9 @@ pub fn paste_chunks(
                 .and_then(|c| c.get("__entities"))
                 .cloned();
             if let Some(ent_chunk) = inner {
-                let epath = dim.dir(RegionKind::Entities).join(anvil::region_file_name(rx, rz));
+                let epath = dim
+                    .dir(RegionKind::Entities)
+                    .join(anvil::region_file_name(rx, rz));
                 if let Some(p) = epath.parent() {
                     std::fs::create_dir_all(p).ok();
                 }
@@ -640,7 +729,9 @@ fn count_block_entities(tag: &Tag) -> usize {
 /// `structures.starts` 里的结构记录带有绝对坐标与跨区块引用，
 /// 跨位置粘贴时保留它们会产生指向错误位置的结构，因此整体清除。
 fn rewrite_chunk_position(tag: &mut Tag, cx: i32, cz: i32) {
-    let Some(c) = tag.as_compound_mut() else { return };
+    let Some(c) = tag.as_compound_mut() else {
+        return;
+    };
     let old_x = c.get("xPos").and_then(|t| t.as_i32()).unwrap_or(0);
     let old_z = c.get("zPos").and_then(|t| t.as_i32()).unwrap_or(0);
     let dx = (cx - old_x) * 16;
@@ -704,7 +795,10 @@ fn shift_entity(e: &mut Compound, dx: f64, dz: f64, seed: &mut u64) {
         *seed ^= *seed << 17;
         *seed as i32
     };
-    e.insert("UUID".into(), Tag::IntArray(vec![next(), next(), next(), next()]));
+    e.insert(
+        "UUID".into(),
+        Tag::IntArray(vec![next(), next(), next(), next()]),
+    );
 }
 
 #[cfg(test)]

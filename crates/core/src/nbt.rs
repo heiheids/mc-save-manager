@@ -112,7 +112,10 @@ impl Tag {
     }
 
     pub fn empty_list(elem: TagType) -> Self {
-        Tag::List { elem, items: Vec::new() }
+        Tag::List {
+            elem,
+            items: Vec::new(),
+        }
     }
 
     pub fn compound() -> Self {
@@ -233,7 +236,10 @@ impl Tag {
             Tag::String(s) => 3 + s.len(),
             Tag::List { items, .. } => 5 + items.iter().map(|t| t.approx_size()).sum::<usize>(),
             Tag::Compound(c) => {
-                1 + c.iter().map(|(k, v)| 3 + k.len() + v.approx_size()).sum::<usize>()
+                1 + c
+                    .iter()
+                    .map(|(k, v)| 3 + k.len() + v.approx_size())
+                    .sum::<usize>()
             }
             Tag::IntArray(v) => 5 + v.len() * 4,
             Tag::LongArray(v) => 5 + v.len() * 8,
@@ -298,8 +304,8 @@ fn mutf8_decode(bytes: &[u8]) -> Result<String> {
                 return Err(Error::BadUtf8("截断的双字节序列".into()));
             }
             let cp = (((b & 0x1F) as u32) << 6) | ((bytes[i + 1] & 0x3F) as u32);
-            let ch = char::from_u32(cp)
-                .ok_or_else(|| Error::BadUtf8(format!("非法码点 U+{cp:04X}")))?;
+            let ch =
+                char::from_u32(cp).ok_or_else(|| Error::BadUtf8(format!("非法码点 U+{cp:04X}")))?;
             out.push(ch);
             i += 2;
             continue;
@@ -321,8 +327,7 @@ fn mutf8_decode(bytes: &[u8]) -> Result<String> {
                             | (((bytes[i + 1] & 0x3F) as u32) << 6)
                             | ((bytes[i + 2] & 0x3F) as u32);
                         if (0xDC00..=0xDFFF).contains(&cp2) {
-                            let combined =
-                                0x10000 + ((cp - 0xD800) << 10) + (cp2 - 0xDC00);
+                            let combined = 0x10000 + ((cp - 0xD800) << 10) + (cp2 - 0xDC00);
                             if let Some(ch) = char::from_u32(combined) {
                                 out.push(ch);
                                 i += 3;
@@ -335,8 +340,8 @@ fn mutf8_decode(bytes: &[u8]) -> Result<String> {
                 out.push('\u{FFFD}');
                 continue;
             }
-            let ch = char::from_u32(cp)
-                .ok_or_else(|| Error::BadUtf8(format!("非法码点 U+{cp:04X}")))?;
+            let ch =
+                char::from_u32(cp).ok_or_else(|| Error::BadUtf8(format!("非法码点 U+{cp:04X}")))?;
             out.push(ch);
             continue;
         }
@@ -403,7 +408,10 @@ impl<'a> Reader<'a> {
 
     fn need(&self, n: usize) -> Result<()> {
         if self.pos + n > self.buf.len() {
-            return Err(Error::UnexpectedEof { pos: self.pos, need: n });
+            return Err(Error::UnexpectedEof {
+                pos: self.pos,
+                need: n,
+            });
         }
         Ok(())
     }
@@ -607,7 +615,10 @@ fn write_payload(out: &mut Vec<u8>, t: &Tag) -> Result<()> {
             out.extend_from_slice(&(items.len() as i32).to_be_bytes());
             for it in items {
                 if it.type_of() != actual && actual != TagType::End {
-                    return Err(Error::ListTypeMismatch { declared: actual, actual: it.type_of() });
+                    return Err(Error::ListTypeMismatch {
+                        declared: actual,
+                        actual: it.type_of(),
+                    });
                 }
                 write_payload(out, it)?;
             }
@@ -720,7 +731,9 @@ mod tests {
         let (et, items) = back.as_compound().unwrap()["Entities"].as_list().unwrap();
         assert_eq!(*et, TagType::Compound);
         assert!(items.is_empty());
-        let (et2, _) = back.as_compound().unwrap()["ScheduledEvents"].as_list().unwrap();
+        let (et2, _) = back.as_compound().unwrap()["ScheduledEvents"]
+            .as_list()
+            .unwrap();
         assert_eq!(*et2, TagType::End);
     }
 
@@ -728,7 +741,10 @@ mod tests {
     fn preserves_float_bit_patterns() {
         let mut c = Compound::new();
         c.insert("f".into(), Tag::Float(f32::from_bits(0x7FC0_0001))); // NaN payload
-        c.insert("d".into(), Tag::Double(f64::from_bits(0x7FF8_0000_0000_0001)));
+        c.insert(
+            "d".into(),
+            Tag::Double(f64::from_bits(0x7FF8_0000_0000_0001)),
+        );
         c.insert("neg".into(), Tag::Double(-0.0));
         let bytes = write(&Tag::Compound(c)).unwrap();
         let back = read(&bytes).unwrap();

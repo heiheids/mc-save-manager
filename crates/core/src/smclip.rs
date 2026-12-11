@@ -163,7 +163,9 @@ pub fn read_java_utf<R: Read>(r: &mut R) -> Result<String> {
             units.push(c);
             i += 3;
         } else {
-            return Err(Error::Other(format!("非法的 Modified UTF-8 字节 0x{b:02X}")));
+            return Err(Error::Other(format!(
+                "非法的 Modified UTF-8 字节 0x{b:02X}"
+            )));
         }
     }
     Ok(String::from_utf16_lossy(&units))
@@ -733,8 +735,7 @@ impl ClipFile {
     pub fn save(&self, path: impl AsRef<Path>) -> Result<()> {
         let path = path.as_ref();
         if let Some(p) = path.parent() {
-            std::fs::create_dir_all(p)
-                .map_err(|e| Error::Other(format!("建目录失败: {e}")))?;
+            std::fs::create_dir_all(p).map_err(|e| Error::Other(format!("建目录失败: {e}")))?;
         }
         let tmp = path.with_extension("smclip.tmp");
 
@@ -748,13 +749,14 @@ impl ClipFile {
             let f = std::fs::File::create(&tmp)
                 .map_err(|e| Error::Other(format!("创建临时文件失败: {e}")))?;
             let mut w = std::io::BufWriter::new(f);
-            self.header.write(&mut w).map_err(|e| Error::Other(e.to_string()))?;
+            self.header
+                .write(&mut w)
+                .map_err(|e| Error::Other(e.to_string()))?;
             for (raw_len, raw) in &payloads {
-                let mut enc = flate2::write::ZlibEncoder::new(
-                    Vec::new(),
-                    flate2::Compression::new(6),
-                );
-                enc.write_all(raw).map_err(|e| Error::Other(e.to_string()))?;
+                let mut enc =
+                    flate2::write::ZlibEncoder::new(Vec::new(), flate2::Compression::new(6));
+                enc.write_all(raw)
+                    .map_err(|e| Error::Other(e.to_string()))?;
                 let compressed = enc.finish().map_err(|e| Error::Other(e.to_string()))?;
                 w.write_all(&raw_len.to_be_bytes())
                     .map_err(|e| Error::Other(e.to_string()))?;
@@ -994,7 +996,10 @@ pub fn chunk_from_nbt(
                     };
                     l2g.push(g);
                 }
-                let bdata = bc.get("data").and_then(|t| t.as_long_array()).unwrap_or(&[]);
+                let bdata = bc
+                    .get("data")
+                    .and_then(|t| t.as_long_array())
+                    .unwrap_or(&[]);
                 let ids = unpack_block_states(bdata, &l2g, SECTION_BIOMES);
                 out_biomes.push(Some(ids));
             }
@@ -1006,7 +1011,12 @@ pub fn chunk_from_nbt(
     let block_entities: Vec<Compound> = comp
         .get("block_entities")
         .and_then(|t| t.as_list())
-        .map(|(_, items)| items.iter().filter_map(|t| t.as_compound().cloned()).collect())
+        .map(|(_, items)| {
+            items
+                .iter()
+                .filter_map(|t| t.as_compound().cloned())
+                .collect()
+        })
         .unwrap_or_default();
 
     // 实体（1.21.1 用 "Entities"，26.x 用 "entities"）
@@ -1014,7 +1024,12 @@ pub fn chunk_from_nbt(
         .get("Entities")
         .or_else(|| comp.get("entities"))
         .and_then(|t| t.as_list())
-        .map(|(_, items)| items.iter().filter_map(|t| t.as_compound().cloned()).collect())
+        .map(|(_, items)| {
+            items
+                .iter()
+                .filter_map(|t| t.as_compound().cloned())
+                .collect()
+        })
         .unwrap_or_default();
 
     Ok(ClipChunk {
@@ -1086,12 +1101,7 @@ fn unpack_block_states(data: &[i64], palette_map: &[u32], count: usize) -> Vec<u
 /// 这样可以直接交给现有的粘贴逻辑（`edit::paste_chunks`）使用。
 ///
 /// `cx` / `cz` 是目标区块坐标，会写进 `xPos` / `zPos`。
-pub fn chunk_to_nbt(
-    chunk: &ClipChunk,
-    header: &ClipHeader,
-    cx: i32,
-    cz: i32,
-) -> Result<Tag> {
+pub fn chunk_to_nbt(chunk: &ClipChunk, header: &ClipHeader, cx: i32, cz: i32) -> Result<Tag> {
     let mut sections: Vec<Tag> = Vec::new();
 
     // 按 .smclip 的全局调色板反查方块名
@@ -1157,7 +1167,13 @@ pub fn chunk_to_nbt(
                 Tag::Compound(c)
             })
             .collect();
-        bs.insert("palette".into(), Tag::List { elem: TagType::Compound, items: pal_items });
+        bs.insert(
+            "palette".into(),
+            Tag::List {
+                elem: TagType::Compound,
+                items: pal_items,
+            },
+        );
 
         // 只有 1 种方块时不写 data
         if local_pal.len() > 1 {
@@ -1187,7 +1203,13 @@ pub fn chunk_to_nbt(
             }
         }
         let bpal_items: Vec<Tag> = bp.iter().map(|n| Tag::String(n.clone())).collect();
-        bsec.insert("palette".into(), Tag::List { elem: TagType::String, items: bpal_items });
+        bsec.insert(
+            "palette".into(),
+            Tag::List {
+                elem: TagType::String,
+                items: bpal_items,
+            },
+        );
         if bp.len() > 1 {
             let local: Vec<u32> = bidx
                 .iter()
@@ -1198,7 +1220,10 @@ pub fn chunk_to_nbt(
                 let b = (usize::BITS - (n - 1).leading_zeros()) as usize;
                 b.max(1)
             };
-            bsec.insert("data".into(), Tag::LongArray(pack_block_states(&local, bits)));
+            bsec.insert(
+                "data".into(),
+                Tag::LongArray(pack_block_states(&local, bits)),
+            );
         }
 
         let mut sc = Compound::new();
@@ -1209,7 +1234,13 @@ pub fn chunk_to_nbt(
     }
 
     let mut root = Compound::new();
-    root.insert("sections".into(), Tag::List { elem: TagType::Compound, items: sections });
+    root.insert(
+        "sections".into(),
+        Tag::List {
+            elem: TagType::Compound,
+            items: sections,
+        },
+    );
     root.insert("xPos".into(), Tag::Int(cx));
     root.insert("zPos".into(), Tag::Int(cz));
     root.insert("yPos".into(), Tag::Int(-4));
@@ -1219,9 +1250,27 @@ pub fn chunk_to_nbt(
     root.insert("LastUpdate".into(), Tag::Long(0));
     root.insert("InhabitedTime".into(), Tag::Long(0));
     root.insert("Heightmaps".into(), Tag::Compound(Compound::new()));
-    root.insert("block_ticks".into(), Tag::List { elem: TagType::Compound, items: vec![] });
-    root.insert("fluid_ticks".into(), Tag::List { elem: TagType::Compound, items: vec![] });
-    root.insert("PostProcessing".into(), Tag::List { elem: TagType::Compound, items: vec![] });
+    root.insert(
+        "block_ticks".into(),
+        Tag::List {
+            elem: TagType::Compound,
+            items: vec![],
+        },
+    );
+    root.insert(
+        "fluid_ticks".into(),
+        Tag::List {
+            elem: TagType::Compound,
+            items: vec![],
+        },
+    );
+    root.insert(
+        "PostProcessing".into(),
+        Tag::List {
+            elem: TagType::Compound,
+            items: vec![],
+        },
+    );
     root.insert("structures".into(), Tag::Compound(Compound::new()));
 
     // 方块实体
@@ -1231,11 +1280,23 @@ pub fn chunk_to_nbt(
         .cloned()
         .map(Tag::Compound)
         .collect();
-    root.insert("block_entities".into(), Tag::List { elem: TagType::Compound, items: be_items });
+    root.insert(
+        "block_entities".into(),
+        Tag::List {
+            elem: TagType::Compound,
+            items: be_items,
+        },
+    );
 
     // 实体
     let ent_items: Vec<Tag> = chunk.entities.iter().cloned().map(Tag::Compound).collect();
-    root.insert("entities".into(), Tag::List { elem: TagType::Compound, items: ent_items });
+    root.insert(
+        "entities".into(),
+        Tag::List {
+            elem: TagType::Compound,
+            items: ent_items,
+        },
+    );
 
     Ok(Tag::Compound(root))
 }
@@ -1243,7 +1304,11 @@ pub fn chunk_to_nbt(
 /// 按 1.16+ 的紧凑规则打包（不跨 long 边界）。
 fn pack_block_states(values: &[u32], bits: usize) -> Vec<i64> {
     let per_long = 64 / bits;
-    let mask = if bits >= 64 { u64::MAX } else { (1u64 << bits) - 1 };
+    let mask = if bits >= 64 {
+        u64::MAX
+    } else {
+        (1u64 << bits) - 1
+    };
     let nlongs = (values.len() + per_long - 1) / per_long;
     let mut out = vec![0i64; nlongs];
     for (i, &v) in values.iter().enumerate() {
@@ -1260,13 +1325,7 @@ mod tests {
 
     #[test]
     fn java_utf_roundtrip() {
-        for s in [
-            "",
-            "minecraft:stone",
-            "中文测试",
-            "🎮 emoji",
-            "a\u{0}b",
-        ] {
+        for s in ["", "minecraft:stone", "中文测试", "🎮 emoji", "a\u{0}b"] {
             let mut buf = Vec::new();
             write_java_utf(&mut buf, s).unwrap();
             let mut c = std::io::Cursor::new(&buf);
@@ -1388,7 +1447,10 @@ mod tests {
         let chunk = ClipChunk {
             section_base_y: -64,
             sections: vec![SectionBlocks::Indexed(indices), SectionBlocks::Empty],
-            biomes: vec![Some(vec![1u32; SECTION_BIOMES]), Some(vec![0u32; SECTION_BIOMES])],
+            biomes: vec![
+                Some(vec![1u32; SECTION_BIOMES]),
+                Some(vec![0u32; SECTION_BIOMES]),
+            ],
             block_entities: vec![],
             entities: vec![],
         };

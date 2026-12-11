@@ -26,10 +26,7 @@ pub struct Region {
 impl Region {
     /// 中心对应的方块坐标（区块中心格）。
     pub fn center_block(&self) -> (i32, i32) {
-        (
-            self.center_chunk.0 * 16 + 8,
-            self.center_chunk.1 * 16 + 8,
-        )
+        (self.center_chunk.0 * 16 + 8, self.center_chunk.1 * 16 + 8)
     }
 
     /// 跨度的区块数。
@@ -198,7 +195,7 @@ mod tests {
         let chunks = [(0, 0), (1, 0)];
         let r = cluster_chunks(
             &chunks,
-            |x, _z| x == 0,      // 只有 (0,0) 是 full
+            |x, _z| x == 0, // 只有 (0,0) 是 full
             |_x, z| if z == 0 { 5 } else { 0 },
         );
         assert_eq!(r[0].full_count, 1);

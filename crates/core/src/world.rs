@@ -38,14 +38,20 @@ pub enum Error {
 
 impl From<std::io::Error> for Error {
     fn from(source: std::io::Error) -> Self {
-        Error::Io { path: PathBuf::new(), source }
+        Error::Io {
+            path: PathBuf::new(),
+            source,
+        }
     }
 }
 
 pub type Result<T> = std::result::Result<T, Error>;
 
 fn io_err(path: &Path, source: std::io::Error) -> Error {
-    Error::Io { path: path.to_path_buf(), source }
+    Error::Io {
+        path: path.to_path_buf(),
+        source,
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -108,7 +114,11 @@ fn discover_dimensions(save: &Path) -> Vec<Dimension> {
 
     let mut push = |id: &str, display: &str, root: PathBuf| {
         if root.is_dir() {
-            out.push(Dimension { id: id.to_string(), display: display.to_string(), root });
+            out.push(Dimension {
+                id: id.to_string(),
+                display: display.to_string(),
+                root,
+            });
         }
     };
 
@@ -126,14 +136,22 @@ fn discover_dimensions(save: &Path) -> Vec<Dimension> {
     // 26.1+：dimensions/<namespace>/<path>
     let dims = save.join("dimensions");
     if dims.is_dir() {
-        let mut ns_entries: Vec<_> = fs::read_dir(&dims).into_iter().flatten().flatten().collect();
+        let mut ns_entries: Vec<_> = fs::read_dir(&dims)
+            .into_iter()
+            .flatten()
+            .flatten()
+            .collect();
         ns_entries.sort_by_key(|e| e.file_name());
         for ns in ns_entries {
             if !ns.path().is_dir() {
                 continue;
             }
             let ns_name = ns.file_name().to_string_lossy().to_string();
-            let mut path_entries: Vec<_> = fs::read_dir(ns.path()).into_iter().flatten().flatten().collect();
+            let mut path_entries: Vec<_> = fs::read_dir(ns.path())
+                .into_iter()
+                .flatten()
+                .flatten()
+                .collect();
             path_entries.sort_by_key(|e| e.file_name());
             for p in path_entries {
                 if !p.path().is_dir() {
@@ -153,7 +171,11 @@ fn discover_dimensions(save: &Path) -> Vec<Dimension> {
                     || p.path().join("poi").is_dir()
                 {
                     if !out.iter().any(|d| d.id == id) {
-                        out.push(Dimension { id, display, root: p.path() });
+                        out.push(Dimension {
+                            id,
+                            display,
+                            root: p.path(),
+                        });
                     }
                 }
             }
@@ -241,7 +263,9 @@ impl ChunkMeta {
     }
 
     pub fn status_short(&self) -> &str {
-        self.status.strip_prefix("minecraft:").unwrap_or(&self.status)
+        self.status
+            .strip_prefix("minecraft:")
+            .unwrap_or(&self.status)
     }
 
     /// 磁盘近似占用字节。
@@ -265,7 +289,13 @@ pub struct EntityMeta {
 
 impl EntityMeta {
     pub fn block_pos(&self) -> Option<(i32, i32, i32)> {
-        self.pos.map(|p| (p[0].floor() as i32, p[1].floor() as i32, p[2].floor() as i32))
+        self.pos.map(|p| {
+            (
+                p[0].floor() as i32,
+                p[1].floor() as i32,
+                p[2].floor() as i32,
+            )
+        })
     }
 
     pub fn short_type(&self) -> &str {
@@ -370,7 +400,10 @@ impl LevelDat {
     }
 
     pub fn data_mut(&mut self) -> Option<&mut Compound> {
-        self.root.as_compound_mut()?.get_mut("Data")?.as_compound_mut()
+        self.root
+            .as_compound_mut()?
+            .get_mut("Data")?
+            .as_compound_mut()
     }
 
     pub fn get(&self, key: &str) -> Option<&Tag> {
@@ -417,7 +450,10 @@ impl LevelDat {
     /// 设置难度（自动适配新旧格式）。
     pub fn set_difficulty(&mut self, v: i32) {
         let Some(d) = self.data_mut() else { return };
-        if let Some(ds) = d.get_mut("difficulty_settings").and_then(|t| t.as_compound_mut()) {
+        if let Some(ds) = d
+            .get_mut("difficulty_settings")
+            .and_then(|t| t.as_compound_mut())
+        {
             let name = match v {
                 0 => "peaceful",
                 1 => "easy",
@@ -433,7 +469,10 @@ impl LevelDat {
     /// 设置硬核（自动适配新旧格式）。
     pub fn set_hardcore(&mut self, on: bool) {
         let Some(d) = self.data_mut() else { return };
-        if let Some(ds) = d.get_mut("difficulty_settings").and_then(|t| t.as_compound_mut()) {
+        if let Some(ds) = d
+            .get_mut("difficulty_settings")
+            .and_then(|t| t.as_compound_mut())
+        {
             ds.insert("hardcore".into(), Tag::Byte(if on { 1 } else { 0 }));
         } else {
             d.insert("hardcore".into(), Tag::Int(if on { 1 } else { 0 }));
@@ -600,7 +639,11 @@ impl LevelDat {
     /// 游戏规则表（名字 → 字符串值）。
     pub fn game_rules(&self) -> Vec<(String, String)> {
         let mut out = Vec::new();
-        if let Some(gr) = self.data().and_then(|d| d.get("GameRules")).and_then(|t| t.as_compound()) {
+        if let Some(gr) = self
+            .data()
+            .and_then(|d| d.get("GameRules"))
+            .and_then(|t| t.as_compound())
+        {
             for (k, v) in gr {
                 out.push((k.clone(), v.as_str().unwrap_or("").to_string()));
             }
@@ -621,11 +664,7 @@ impl LevelDat {
         if items.len() != 3 {
             return None;
         }
-        Some([
-            items[0].as_f64()?,
-            items[1].as_f64()?,
-            items[2].as_f64()?,
-        ])
+        Some([items[0].as_f64()?, items[1].as_f64()?, items[2].as_f64()?])
     }
 
     /// 玩家 UUID（26.3 用它定位 `players/data/<uuid>.dat`）。
@@ -663,7 +702,10 @@ impl LevelDat {
 /// 文件是 gzip 压缩的裸 NBT，`Pos` / `Inventory` 等**直接在根上**，
 /// 不像 `data/minecraft/*.dat` 那样包一层 `data`。
 pub fn read_player_dat(save: &Path, uuid: &str) -> Option<Compound> {
-    let path = save.join("players").join("data").join(format!("{uuid}.dat"));
+    let path = save
+        .join("players")
+        .join("data")
+        .join(format!("{uuid}.dat"));
     let raw = fs::read(&path).ok()?;
     let body = if raw.len() >= 2 && raw[0] == 0x1f && raw[1] == 0x8b {
         let mut out = Vec::new();
@@ -809,9 +851,7 @@ fn unix_is_locked(path: &Path) -> bool {
             return false;
         }
 
-        let code = std::io::Error::last_os_error()
-            .raw_os_error()
-            .unwrap_or(0);
+        let code = std::io::Error::last_os_error().raw_os_error().unwrap_or(0);
         // EACCES / EAGAIN 都表示"锁被别的进程占着"
         code == libc::EACCES || code == libc::EAGAIN
     }
@@ -836,7 +876,11 @@ impl World {
         }
         let level = LevelDat::open(&root)?;
         let dimensions = discover_dimensions(&root);
-        Ok(World { root, level, dimensions })
+        Ok(World {
+            root,
+            level,
+            dimensions,
+        })
     }
 
     pub fn is_locked(&self) -> bool {
@@ -873,13 +917,12 @@ impl World {
 
         let mut out = Vec::new();
         // 兼容两种排布：扁平（26.3）或嵌套在 game_rules 下
-        let table: Vec<(&String, &Tag)> = if let Some(nested) =
-            d.get("game_rules").and_then(|t| t.as_compound())
-        {
-            nested.iter().collect()
-        } else {
-            d.iter().collect()
-        };
+        let table: Vec<(&String, &Tag)> =
+            if let Some(nested) = d.get("game_rules").and_then(|t| t.as_compound()) {
+                nested.iter().collect()
+            } else {
+                d.iter().collect()
+            };
 
         for (k, v) in table {
             if k == "DataVersion" {
@@ -921,11 +964,7 @@ impl World {
         if items.len() != 3 {
             return None;
         }
-        Some([
-            items[0].as_f64()?,
-            items[1].as_f64()?,
-            items[2].as_f64()?,
-        ])
+        Some([items[0].as_f64()?, items[1].as_f64()?, items[2].as_f64()?])
     }
 
     /// 在 `saves` 目录下枚举所有存档。
@@ -1046,7 +1085,11 @@ impl World {
                     _ => continue,
                 };
                 let Some(c) = tag.as_compound() else { continue };
-                let key = if c.contains_key("Entities") { "Entities" } else { "entities" };
+                let key = if c.contains_key("Entities") {
+                    "Entities"
+                } else {
+                    "entities"
+                };
                 let Some((_, list)) = c.get(key).and_then(|t| t.as_list()) else {
                     continue;
                 };
@@ -1064,17 +1107,16 @@ impl World {
                             None
                         }
                     });
-                    let pos = ec.get("Pos").and_then(|t| t.as_list()).and_then(|(_, items)| {
-                        if items.len() >= 3 {
-                            Some([
-                                items[0].as_f64()?,
-                                items[1].as_f64()?,
-                                items[2].as_f64()?,
-                            ])
-                        } else {
-                            None
-                        }
-                    });
+                    let pos = ec
+                        .get("Pos")
+                        .and_then(|t| t.as_list())
+                        .and_then(|(_, items)| {
+                            if items.len() >= 3 {
+                                Some([items[0].as_f64()?, items[1].as_f64()?, items[2].as_f64()?])
+                            } else {
+                                None
+                            }
+                        });
                     out.push(EntityMeta {
                         id,
                         uuid,
@@ -1169,7 +1211,9 @@ impl World {
                 let Ok(Some(tag)) = rf.chunk(cx, cz) else {
                     continue;
                 };
-                let Some(root) = tag.as_compound() else { continue };
+                let Some(root) = tag.as_compound() else {
+                    continue;
+                };
                 let Some((_, bes)) = root.get("block_entities").and_then(|t| t.as_list()) else {
                     continue;
                 };
@@ -1227,7 +1271,14 @@ impl World {
     }
 
     /// 读取某个方块坐标的群系（用于地图悬停提示）。
-    pub fn biome_at(&self, dim: &Dimension, x: i32, y: i32, z: i32, cache: &mut RegionCache) -> Option<String> {
+    pub fn biome_at(
+        &self,
+        dim: &Dimension,
+        x: i32,
+        y: i32,
+        z: i32,
+        cache: &mut RegionCache,
+    ) -> Option<String> {
         let (cx, cz) = (x.div_euclid(16), z.div_euclid(16));
         let tag = cache.get(dim, cx, cz)?;
         let biomes = chunk::parse_biomes(&tag);
@@ -1293,7 +1344,9 @@ impl RegionCache {
         let (rx, rz) = (anvil::region_coord(cx), anvil::region_coord(cz));
         let key = (rx, rz);
         if !self.map.contains_key(&key) {
-            let path = dim.dir(RegionKind::Terrain).join(anvil::region_file_name(rx, rz));
+            let path = dim
+                .dir(RegionKind::Terrain)
+                .join(anvil::region_file_name(rx, rz));
             if !path.exists() {
                 return None;
             }
@@ -1377,10 +1430,7 @@ mod tests {
         ds.insert("locked".into(), Tag::Byte(0));
 
         let mut spawn_c = Compound::new();
-        spawn_c.insert(
-            "pos".into(),
-            Tag::IntArray(vec![spawn.0, spawn.1, spawn.2]),
-        );
+        spawn_c.insert("pos".into(), Tag::IntArray(vec![spawn.0, spawn.1, spawn.2]));
         spawn_c.insert("pitch".into(), Tag::Float(0.0));
         spawn_c.insert("yaw".into(), Tag::Float(0.0));
         spawn_c.insert(

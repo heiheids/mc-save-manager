@@ -27,8 +27,7 @@ fn main() {
         }
 
         // 与 fit_all 完全一致的算法
-        let (mut min_x, mut max_x, mut min_z, mut max_z) =
-            (i32::MAX, i32::MIN, i32::MAX, i32::MIN);
+        let (mut min_x, mut max_x, mut min_z, mut max_z) = (i32::MAX, i32::MIN, i32::MAX, i32::MIN);
         for c in &all {
             min_x = min_x.min(c.x);
             max_x = max_x.max(c.x);
@@ -46,7 +45,11 @@ fn main() {
 
         println!("维度: {}", dim.display);
         println!("  区块范围 X {min_x}..{max_x}  Z {min_z}..{max_z}");
-        println!("  相机中心 ({cx:.0}, {cz:.0}) 方块 = 区块 ({:.0}, {:.0})", cx / 16.0, cz / 16.0);
+        println!(
+            "  相机中心 ({cx:.0}, {cz:.0}) 方块 = 区块 ({:.0}, {:.0})",
+            cx / 16.0,
+            cz / 16.0
+        );
         println!("  span ({span_x:.0}, {span_z:.0}) 方块");
         println!("  scale_x={scale_x:.4} scale_z={scale_z:.4} → 取 {scale:.4}");
 
@@ -65,13 +68,18 @@ fn main() {
         let half_h = canvas_h / 2.0 / scale;
         println!(
             "  可见范围 X {:.0}..{:.0}  Z {:.0}..{:.0}",
-            cx - half_w, cx + half_w, cz - half_h, cz + half_h
+            cx - half_w,
+            cx + half_w,
+            cz - half_h,
+            cz + half_h
         );
         let world_min_x = min_x as f32 * 16.0;
         let world_max_x = (max_x as f32 + 1.0) * 16.0;
         let world_min_z = min_z as f32 * 16.0;
         let world_max_z = (max_z as f32 + 1.0) * 16.0;
-        println!("  存档实际 X {world_min_x:.0}..{world_max_x:.0}  Z {world_min_z:.0}..{world_max_z:.0}");
+        println!(
+            "  存档实际 X {world_min_x:.0}..{world_max_x:.0}  Z {world_min_z:.0}..{world_max_z:.0}"
+        );
         if cx - half_w > world_min_x + 1.0 || cx + half_w < world_max_x - 1.0 {
             println!("  ❌ 存档有部分落在可见范围之外");
         } else {

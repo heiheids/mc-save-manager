@@ -57,7 +57,10 @@ pub enum Error {
 pub type Result<T> = std::result::Result<T, Error>;
 
 fn io_err(path: &Path, source: std::io::Error) -> Error {
-    Error::Io { path: path.to_path_buf(), source }
+    Error::Io {
+        path: path.to_path_buf(),
+        source,
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -82,13 +85,19 @@ pub fn local_index(chunk_x: i32, chunk_z: i32) -> usize {
 
 #[inline]
 pub fn local_coords(chunk_x: i32, chunk_z: i32) -> (usize, usize) {
-    (chunk_x.rem_euclid(32) as usize, chunk_z.rem_euclid(32) as usize)
+    (
+        chunk_x.rem_euclid(32) as usize,
+        chunk_z.rem_euclid(32) as usize,
+    )
 }
 
 /// 由 region 坐标与局部坐标还原绝对区块坐标。
 #[inline]
 pub fn abs_chunk(region_x: i32, region_z: i32, local_x: usize, local_z: usize) -> (i32, i32) {
-    (region_x * 32 + local_x as i32, region_z * 32 + local_z as i32)
+    (
+        region_x * 32 + local_x as i32,
+        region_z * 32 + local_z as i32,
+    )
 }
 
 /// region 文件路径（如 `r.0.-1.mca`）。
@@ -146,12 +155,14 @@ fn compress(comp: u8, data: &[u8]) -> Result<Vec<u8>> {
     match comp {
         COMPRESSION_GZIP => {
             let mut enc = GzEncoder::new(Vec::new(), Compression::new(6));
-            enc.write_all(data).map_err(|e| Error::Compression(e.to_string()))?;
+            enc.write_all(data)
+                .map_err(|e| Error::Compression(e.to_string()))?;
             enc.finish().map_err(|e| Error::Compression(e.to_string()))
         }
         COMPRESSION_ZLIB => {
             let mut enc = ZlibEncoder::new(Vec::new(), Compression::new(6));
-            enc.write_all(data).map_err(|e| Error::Compression(e.to_string()))?;
+            enc.write_all(data)
+                .map_err(|e| Error::Compression(e.to_string()))?;
             enc.finish().map_err(|e| Error::Compression(e.to_string()))
         }
         COMPRESSION_NONE => Ok(data.to_vec()),
@@ -194,8 +205,9 @@ impl RegionFile {
     /// 打开（或新建）一个 region 文件。文件不存在时返回空表格，便于后续写入。
     pub fn open(path: impl AsRef<Path>) -> Result<Self> {
         let path = path.as_ref().to_path_buf();
-        let (region_x, region_z) = parse_region_name(&path)
-            .ok_or_else(|| Error::Other(format!("无法从文件名解析 region 坐标: {}", path.display())))?;
+        let (region_x, region_z) = parse_region_name(&path).ok_or_else(|| {
+            Error::Other(format!("无法从文件名解析 region 坐标: {}", path.display()))
+        })?;
 
         let mut rf = RegionFile {
             path: path.clone(),
@@ -248,7 +260,13 @@ impl RegionFile {
             let comp = buf[body_start + 4];
             rf.slots.insert(
                 i,
-                Slot { offset, sectors, timestamp, compression: comp, data: None },
+                Slot {
+                    offset,
+                    sectors,
+                    timestamp,
+                    compression: comp,
+                    data: None,
+                },
             );
         }
         Ok(rf)
@@ -306,7 +324,11 @@ impl RegionFile {
                 .map_err(|e| io_err(&ext_path, e))?
                 .read_to_end(&mut ext)
                 .map_err(|e| io_err(&ext_path, e))?;
-            return if comp == COMPRESSION_NONE { Ok(ext) } else { decompress(comp, &ext) };
+            return if comp == COMPRESSION_NONE {
+                Ok(ext)
+            } else {
+                decompress(comp, &ext)
+            };
         }
 
         let mut f = fs::File::open(&self.path).map_err(|e| io_err(&self.path, e))?;
@@ -387,7 +409,9 @@ impl RegionFile {
     }
 
     pub fn timestamp(&self, chunk_x: i32, chunk_z: i32) -> Option<u32> {
-        self.slots.get(&local_index(chunk_x, chunk_z)).map(|s| s.timestamp)
+        self.slots
+            .get(&local_index(chunk_x, chunk_z))
+            .map(|s| s.timestamp)
     }
 
     /// 紧凑写盘：重排所有区块、回收碎片、修正头部。
@@ -623,7 +647,10 @@ mod tests {
         let mut r = RegionFile::open(&path).unwrap();
         for i in 0..5 {
             let now = r.raw(i, 0).unwrap().unwrap();
-            assert_eq!(now, original[i as usize], "区块 {i} 在无改动保存后发生了变化");
+            assert_eq!(
+                now, original[i as usize],
+                "区块 {i} 在无改动保存后发生了变化"
+            );
             assert!(r.chunk(i, 0).unwrap().is_some(), "区块 {i} 应仍可解析");
         }
     }
@@ -651,7 +678,10 @@ mod tests {
         let mut back = RegionFile::open(&path).unwrap();
         assert_eq!(back.len(), count_before, "区块数量不应变化");
         for (x, z) in [(0, 0), (5, 3), (31, 31), (12, 7)] {
-            assert!(back.chunk(x, z).unwrap().is_some(), "区块 ({x},{z}) 应仍存在");
+            assert!(
+                back.chunk(x, z).unwrap().is_some(),
+                "区块 ({x},{z}) 应仍存在"
+            );
         }
     }
 
@@ -721,7 +751,10 @@ mod tests {
     fn parse_names() {
         assert_eq!(parse_region_name(Path::new("r.-3.7.mca")), Some((-3, 7)));
         assert_eq!(parse_region_name(Path::new("r.0.0.mcr")), None);
-        assert_eq!(parse_region_name(Path::new("entities/r.0.0.mca")), Some((0, 0)));
+        assert_eq!(
+            parse_region_name(Path::new("entities/r.0.0.mca")),
+            Some((0, 0))
+        );
         assert_eq!(parse_region_name(Path::new("x.0.0.mca")), None);
     }
 

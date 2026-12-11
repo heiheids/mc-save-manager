@@ -170,7 +170,9 @@ fn serde_json_lite(raw: &str) -> HashMap<String, String> {
             continue;
         }
 
-        let Some((key, ni)) = read_string(raw, i) else { break };
+        let Some((key, ni)) = read_string(raw, i) else {
+            break;
+        };
         i = ni;
         while i < bytes.len() && bytes[i] != b':' {
             i += 1;
@@ -182,7 +184,9 @@ fn serde_json_lite(raw: &str) -> HashMap<String, String> {
         if i >= bytes.len() || bytes[i] != b'"' {
             continue;
         }
-        let Some((val, ni)) = read_string(raw, i) else { break };
+        let Some((val, ni)) = read_string(raw, i) else {
+            break;
+        };
         i = ni;
         out.insert(key, val);
     }

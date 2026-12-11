@@ -22,9 +22,10 @@
 //!   - 有变化   → 只重新采样这个 region 覆盖的区块（最多 32×32）
 //!
 //! 用 region 而不是区块做指纹，是因为 82419 个区块逐个 stat 太慢，
-//! 而 region 文件只有几百个；代价是"一个区块变了就要重算整个 region"，
+//! 而 region 文件只有几百个；代价是i18n::t("一个区块变了就要重算整个 region")，
 //! 但一个 region 最多 1024 区块，重算也就 5 秒左右，可以接受。
 
+use crate::i18n;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
@@ -62,7 +63,7 @@ pub struct CacheMeta {
 }
 
 impl CacheMeta {
-    /// 与当前磁盘状态对比，返回"哪些 region 变了"。
+    /// 与当前磁盘状态对比，返回i18n::t("哪些 region 变了")。
     pub fn changed_regions(&self, current: &[RegionStamp]) -> Vec<(i32, i32)> {
         let old: HashMap<(i32, i32), &RegionStamp> =
             self.regions.iter().map(|s| ((s.rx, s.rz), s)).collect();
@@ -91,14 +92,14 @@ impl CacheMeta {
 
 /// 缓存根目录：<exe 同级>/地图缓存/
 ///
-/// 用 exe 所在目录而不是用户目录，符合"绿色软件、拷走就能用"的预期。
+/// 用 exe 所在目录而不是用户目录，符合i18n::t("绿色软件、拷走就能用")的预期。
 /// 找不到 exe 路径（比如开发时）就退回当前工作目录。
 pub fn cache_root() -> PathBuf {
     let base = std::env::current_exe()
         .ok()
         .and_then(|p| p.parent().map(|d| d.to_path_buf()))
         .unwrap_or_else(|| PathBuf::from("."));
-    base.join("地图缓存")
+    base.join(i18n::t("地图缓存"))
 }
 
 /// 某个存档的缓存目录：<cache_root>/<存档名>_<路径hash>/
@@ -135,7 +136,12 @@ pub fn collect_stamps(region_dir: &Path) -> Vec<RegionStamp> {
             .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
             .map(|d| d.as_secs() as i64)
             .unwrap_or(0);
-        out.push(RegionStamp { rx, rz, size, mtime });
+        out.push(RegionStamp {
+            rx,
+            rz,
+            size,
+            mtime,
+        });
     }
     out.sort_unstable_by_key(|s| (s.rz, s.rx));
     out
@@ -157,31 +163,32 @@ pub fn save(
     tiles: &[Vec<u8>],
     biomes: &[Option<String>],
 ) -> Result<(), String> {
-    std::fs::create_dir_all(dir).map_err(|e| format!("创建缓存目录失败: {e}"))?;
+    std::fs::create_dir_all(dir)
+        .map_err(|e| i18n::tf("创建缓存目录失败: {e}", &[("e", e.to_string())]))?;
 
     // tiles.bin
     let mut bin = Vec::with_capacity(tiles.len() * TILE_BYTES);
     for t in tiles {
         if t.len() != TILE_BYTES {
-            return Err(format!("缩略图尺寸不对: {} != {TILE_BYTES}", t.len()));
+            return Err(i18n::tf(
+                "缩略图尺寸不对: {len} != {TILE_BYTES}",
+                &[("len", t.len().to_string())],
+            ));
         }
         bin.extend_from_slice(t);
     }
     std::fs::write(dir.join("tiles.bin"), &bin)
-        .map_err(|e| format!("写入 tiles.bin 失败: {e}"))?;
+        .map_err(|e| i18n::tf("写入 tiles.bin 失败: {e}", &[("e", e.to_string())]))?;
 
-    // biomes.txt：每行 "cx,cz,biome"，没有群系就写 "-"
+    // biomes.txt：每行 "cx,cz,biomei18n::t("，没有群系就写 ")-"
     {
         let mut txt = String::with_capacity(meta.chunks.len() * 32);
         for (i, (cx, cz)) in meta.chunks.iter().enumerate() {
-            let b = biomes
-                .get(i)
-                .and_then(|x| x.as_deref())
-                .unwrap_or("-");
+            let b = biomes.get(i).and_then(|x| x.as_deref()).unwrap_or("-");
             txt.push_str(&format!("{cx},{cz},{b}\n"));
         }
         std::fs::write(dir.join("biomes.txt"), txt)
-            .map_err(|e| format!("写入 biomes.txt 失败: {e}"))?;
+            .map_err(|e| i18n::tf("写入 biomes.txt 失败: {e}", &[("e", e.to_string())]))?;
     }
 
     // meta.json（手写，不引 serde）
@@ -215,7 +222,7 @@ pub fn save(
     js.push_str("  ]\n}\n");
 
     std::fs::write(dir.join("meta.json"), js)
-        .map_err(|e| format!("写入 meta.json 失败: {e}"))?;
+        .map_err(|e| i18n::tf("写入 meta.json 失败: {e}", &[("e", e.to_string())]))?;
     Ok(())
 }
 
@@ -251,10 +258,7 @@ pub fn load(dir: &Path) -> Option<(CacheMeta, Vec<Vec<u8>>, Vec<Option<String>>)
         // 尺寸对不上说明缓存损坏，放弃
         return None;
     }
-    let tiles: Vec<Vec<u8>> = bin
-        .chunks_exact(TILE_BYTES)
-        .map(|c| c.to_vec())
-        .collect();
+    let tiles: Vec<Vec<u8>> = bin.chunks_exact(TILE_BYTES).map(|c| c.to_vec()).collect();
 
     // biomes.txt 可选：缺了就当没有群系信息，不影响缩略图复用
     let biomes = std::fs::read_to_string(dir.join("biomes.txt"))
@@ -266,9 +270,7 @@ pub fn load(dir: &Path) -> Option<(CacheMeta, Vec<Vec<u8>>, Vec<Option<String>>)
                 let _cx = it.next();
                 let _cz = it.next();
                 match it.next() {
-                    Some(b) if b != "-" && !b.is_empty() => {
-                        out.push(Some(b.to_string()))
-                    }
+                    Some(b) if b != "-" && !b.is_empty() => out.push(Some(b.to_string())),
                     _ => out.push(None),
                 }
             }
@@ -299,7 +301,12 @@ fn parse_meta(js: &str) -> Option<CacheMeta> {
         let rz = extract_int(body, "\"rz\"")? as i32;
         let size = extract_int(body, "\"size\"")? as u64;
         let mtime = extract_int(body, "\"mtime\"")?;
-        meta.regions.push(RegionStamp { rx, rz, size, mtime });
+        meta.regions.push(RegionStamp {
+            rx,
+            rz,
+            size,
+            mtime,
+        });
     }
 
     // chunks: [[cx,cz], ...]
@@ -386,8 +393,18 @@ mod tests {
             slice: "surface".into(),
             data_version: 3955,
             regions: vec![
-                RegionStamp { rx: 0, rz: 0, size: 4096, mtime: 100 },
-                RegionStamp { rx: -1, rz: 2, size: 8192, mtime: 200 },
+                RegionStamp {
+                    rx: 0,
+                    rz: 0,
+                    size: 4096,
+                    mtime: 100,
+                },
+                RegionStamp {
+                    rx: -1,
+                    rz: 2,
+                    size: 8192,
+                    mtime: 200,
+                },
             ],
             chunks: vec![(0, 0), (1, 0), (-5, 3)],
         };
@@ -416,22 +433,47 @@ mod tests {
     #[test]
     fn changed_regions_detects_size_and_mtime() {
         let meta = CacheMeta {
-            regions: vec![RegionStamp { rx: 0, rz: 0, size: 100, mtime: 1 }],
+            regions: vec![RegionStamp {
+                rx: 0,
+                rz: 0,
+                size: 100,
+                mtime: 1,
+            }],
             ..Default::default()
         };
 
         // 完全一样 → 无变化
-        let same = vec![RegionStamp { rx: 0, rz: 0, size: 100, mtime: 1 }];
+        let same = vec![RegionStamp {
+            rx: 0,
+            rz: 0,
+            size: 100,
+            mtime: 1,
+        }];
         assert!(meta.changed_regions(&same).is_empty());
 
         // mtime 变了
-        let touched = vec![RegionStamp { rx: 0, rz: 0, size: 100, mtime: 2 }];
+        let touched = vec![RegionStamp {
+            rx: 0,
+            rz: 0,
+            size: 100,
+            mtime: 2,
+        }];
         assert_eq!(meta.changed_regions(&touched), vec![(0, 0)]);
 
         // 多了新 region
         let added = vec![
-            RegionStamp { rx: 0, rz: 0, size: 100, mtime: 1 },
-            RegionStamp { rx: 1, rz: 0, size: 50, mtime: 5 },
+            RegionStamp {
+                rx: 0,
+                rz: 0,
+                size: 100,
+                mtime: 1,
+            },
+            RegionStamp {
+                rx: 1,
+                rz: 0,
+                size: 50,
+                mtime: 5,
+            },
         ];
         assert_eq!(meta.changed_regions(&added), vec![(1, 0)]);
     }
