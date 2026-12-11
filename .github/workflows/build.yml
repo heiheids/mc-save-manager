@@ -110,18 +110,16 @@ jobs:
         shell: bash
         run: node .ci/make_rsrc_obj.js crates/app/assets/icon.ico crates/app/assets/icon_obj.obj
 
-      # 把资源对象链进 exe。
+      # 构建。
       #
-      # 本机构建通过 `.cargo/config.local.toml` 的 link-arg 引入，但那个文件
-      # 不进 Git，所以 CI 必须在这里显式加 —— 否则发布出来的 exe 没有图标。
+      # 资源对象（图标 / 版本信息 / 清单）由 crates/app/build.rs 统一注入，
+      # 本机与 CI 走同一条路径，因此这里**不再**手动加 link-arg ——
+      # 手动加会与 build.rs 重复链接同一个 .obj，产生重复资源。
       - name: Build
         shell: bash
         run: |
-          CFG="--config target.${{ matrix.target }}.rustflags=[]"
-          if [ "${{ runner.os }}" = "Windows" ]; then
-            CFG="--config target.${{ matrix.target }}.rustflags=[\"-C\",\"link-arg=crates/app/assets/icon_obj.obj\"]"
-          fi
-          cargo build --release --target ${{ matrix.target }} --package mcworld-app $CFG
+          cargo build --release --target ${{ matrix.target }} --package mcworld-app \
+            --config target.${{ matrix.target }}.rustflags=[]
 
       # 校验资源是否齐全。
       #
@@ -225,3 +223,5 @@ jobs:
           body_path: release_notes.md
           draft: false
           prerelease: false
+
+
